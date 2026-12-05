@@ -368,6 +368,21 @@ let the human decide; do not do the swap without approval.
   not verified. Add screenshots for visual changes.
 - When review asks for changes, push new commits to the same branch;
   do not force-push over the reviewed history unless the reviewer asks.
+- **CodeRabbit reviews every PR.** A bot (`coderabbitai`) comments on each
+  non-draft PR a few minutes after it is opened or updated: a summary, then
+  inline findings. It reads this file as its review guidelines
+  (`.coderabbit.yaml` holds its settings). Use it as a first reviewer:
+  - After opening a PR, wait for its review and read it:
+    `gh pr view <n> --comments` for the summary,
+    `gh api repos/repolis/repolis/pulls/<n>/comments` for inline findings.
+  - Check every finding against the code before acting. It is often right
+    and sometimes confidently wrong. Fix the real ones in new commits; reply
+    on the thread to explain why a finding does not apply.
+  - All review threads must be resolved before merging (branch protection),
+    including the bot's.
+  - Ask it again after fixes with a PR comment `@coderabbitai review`.
+  - It is advisory only. It never approves or blocks, and it does not
+    replace the team member's approval.
 - Commit messages: one short line, conventional prefix, lower case,
   imperative: `feat: add file groups`, `fix: unstable strongest sorting`,
   `refactor: frontend conventions`, `docs: ...`, `chore: ...`. No body, no
