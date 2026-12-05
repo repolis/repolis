@@ -1,0 +1,25 @@
+language: en-US
+tone_instructions: "Plain, short English. No praise, no filler. Check changes against AGENTS.md and say which rule a finding breaks."
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  review_status: true
+  auto_review:
+    enabled: true
+    drafts: false
+  auto_approvals:
+    enabled: false
+  path_filters:
+    - "!frontend/src/routeTree.gen.ts"
+    - "!frontend/src/wasm/**"
+    - "!frontend/dist/**"
+    - "!frontend/package-lock.json"
+    - "!engine/Cargo.lock"
+    - "!backend/go.sum"
+    - "!backend/internal/analyzer/testdata/**"
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
