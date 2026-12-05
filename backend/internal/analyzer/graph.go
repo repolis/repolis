@@ -13,9 +13,16 @@ import (
 // drops local structure everywhere else.
 const maxOutPerBuilding = 8
 
+// Enough to explain an arc in the inspector without bloating the city JSON.
+const maxCallPairsPerEdge = 20
+
 type edgeKey struct {
 	src, tgt string
 	kind     string
+}
+
+type callKey struct {
+	from, to string
 }
 
 type calleeResolver struct {
@@ -179,6 +186,8 @@ func (r *calleeResolver) resolve(ref lang.Ref, fromFile string) string {
 func BuildDependencies(raw *RawExtraction, st *SymbolTable, ownerOf map[string]string) []models.DependencyEdge {
 	callees := newCalleeResolver(raw, st, ownerOf)
 	counts := make(map[edgeKey]int)
+	pairs := make(map[edgeKey]map[callKey]int)
+	fields := make(map[edgeKey][]string)
 
 	for i := range raw.Functions {
 		fn := &raw.Functions[i]
@@ -191,7 +200,12 @@ func BuildDependencies(raw *RawExtraction, st *SymbolTable, ownerOf map[string]s
 			if tgt == "" || tgt == src {
 				continue
 			}
-			counts[edgeKey{src, tgt, "call"}]++
+			key := edgeKey{src, tgt, "call"}
+			counts[key]++
+			if pairs[key] == nil {
+				pairs[key] = make(map[callKey]int)
+			}
+			pairs[key][callKey{from: fn.Name, to: callee.Name}]++
 		}
 	}
 
@@ -201,17 +215,36 @@ func BuildDependencies(raw *RawExtraction, st *SymbolTable, ownerOf map[string]s
 			if tgt == "" || tgt == t.ID {
 				continue
 			}
-			counts[edgeKey{t.ID, tgt, "type"}]++
+			key := edgeKey{t.ID, tgt, "type"}
+			counts[key]++
+			if !slices.Contains(fields[key], ft) {
+				fields[key] = append(fields[key], ft)
+			}
 		}
 	}
 
 	all := make([]models.DependencyEdge, 0, len(counts))
 	for k, w := range counts {
-		all = append(all, models.DependencyEdge{
-			Source: k.src, Target: k.tgt, Weight: w, Kind: k.kind,
-		})
+		all = append(all, models.DependencyEdge{Source: k.src, Target: k.tgt, Weight: w, Kind: k.kind})
 	}
-	return keepStrongest(all, maxOutPerBuilding)
+	kept := keepStrongest(all, maxOutPerBuilding)
+	for i := range kept {
+		key := edgeKey{kept[i].Source, kept[i].Target, kept[i].Kind}
+		kept[i].Calls = topCallPairs(pairs[key])
+		kept[i].Fields = slices.Sorted(slices.Values(fields[key]))
+	}
+	return kept
+}
+
+func topCallPairs(counts map[callKey]int) []models.CallPair {
+	out := make([]models.CallPair, 0, len(counts))
+	for call, n := range counts {
+		out = append(out, models.CallPair{From: call.from, To: call.to, Count: n})
+	}
+	slices.SortFunc(out, func(a, b models.CallPair) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), strings.Compare(a.From, b.From), strings.Compare(a.To, b.To))
+	})
+	return out[:min(len(out), maxCallPairsPerEdge)]
 }
 
 func keepStrongest(edges []models.DependencyEdge, perSource int) []models.DependencyEdge {

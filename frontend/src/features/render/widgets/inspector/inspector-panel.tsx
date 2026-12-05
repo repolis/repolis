@@ -1,6 +1,8 @@
 import type { SelectPayload } from "../../types";
 import { BuildingInspector } from "./components/building-inspector";
+import { BundleInspector } from "./components/bundle-inspector";
 import { DistrictInspector } from "./components/district-inspector";
+import { LinkInspector } from "./components/link-inspector";
 
 interface Props {
   selection: SelectPayload;
@@ -8,6 +10,7 @@ interface Props {
   commit: string | null;
   onClose: () => void;
   onPick: (nameOrId: string) => void;
+  onLink: (fromId: string, toId: string) => void;
   onAnchor: (buildingId: string) => void;
   onPath: (buildingId: string) => void;
   anchorId: string | null;
@@ -19,6 +22,7 @@ export function InspectorPanel({
   commit,
   onClose,
   onPick,
+  onLink,
   onAnchor,
   onPath,
   anchorId,
@@ -41,6 +45,7 @@ export function InspectorPanel({
           repoUrl={repoUrl}
           commit={commit}
           onPick={onPick}
+          onLink={(other) => onLink(selection.data.id, other)}
           onAnchor={onAnchor}
           onPath={onPath}
           anchorId={anchorId}
@@ -48,6 +53,16 @@ export function InspectorPanel({
       )}
       {selection.type === "District" && (
         <DistrictInspector info={selection.data} onPick={onPick} />
+      )}
+      {selection.type === "Bundle" && (
+        <BundleInspector
+          key={`${selection.data.a.id}\n${selection.data.b.id}`}
+          info={selection.data}
+          onLink={onLink}
+        />
+      )}
+      {selection.type === "Link" && (
+        <LinkInspector info={selection.data} onPick={onPick} />
       )}
     </div>
   );

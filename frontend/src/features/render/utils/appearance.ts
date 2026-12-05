@@ -9,30 +9,36 @@ const DIM = 1;
 const BRIGHT = 2;
 const FADED = 3;
 
+export interface ArcEnds {
+  from: string;
+  to: string;
+}
+
 export interface View {
   mode: string;
   filter: FilterState;
   timeline: number | null;
   selectedId: string | null;
   path: string[];
+  group: { members: Set<string>; arcs: ArcEnds[] } | null;
 }
 
-function cyclePairs(city: City, states: Uint8Array): string[][] {
+function cycleArcs(city: City, states: Uint8Array): ArcEnds[] {
   const shown = (id: string) => {
     const index = city.indexOf.get(id);
     return index !== undefined && states[index] !== FADED;
   };
-  const pairs: string[][] = [];
+  const arcs: ArcEnds[] = [];
   for (const b of city.list) {
     if (b.cycle_id === 0 || !shown(b.id)) continue;
     for (const neighbour of city.adj.get(b.id) ?? []) {
       const countedOnce = b.id < neighbour;
       const sameCycle = city.buildings.get(neighbour)?.cycle_id === b.cycle_id;
       if (countedOnce && sameCycle && shown(neighbour))
-        pairs.push([b.id, neighbour]);
+        arcs.push({ from: b.id, to: neighbour });
     }
   }
-  return pairs;
+  return arcs;
 }
 
 function stateOf(
@@ -44,21 +50,25 @@ function stateOf(
   // Faded rather than gone: the timeline is for watching it get built.
   if (!isVisible(b, v.filter, v.timeline)) return FADED;
   if (onPath.size > 0) return onPath.has(b.id) ? BRIGHT : DIM;
+  if (v.group) return v.group.members.has(b.id) ? BRIGHT : DIM;
   if (!v.selectedId) return NORMAL;
   if (b.id === v.selectedId) return BRIGHT;
   return related.has(b.id) ? NORMAL : DIM;
 }
 
 // The path replaces the neighbour highlight; both at once hides the answer.
-function highlightedPairs(
+function highlightedArcs(
   city: City,
   v: View,
   related: Set<string>,
   states: Uint8Array,
-): string[][] {
-  if (v.path.length > 0) return v.path.slice(1).map((id, i) => [v.path[i], id]);
-  if (v.selectedId) return [...related].map((id) => [v.selectedId!, id]);
-  if (v.filter.only_cycles) return cyclePairs(city, states);
+): ArcEnds[] {
+  if (v.path.length > 0)
+    return v.path.slice(1).map((id, i) => ({ from: v.path[i], to: id }));
+  if (v.group) return v.group.arcs;
+  if (v.selectedId)
+    return [...related].map((id) => ({ from: v.selectedId!, to: id }));
+  if (v.filter.only_cycles) return cycleArcs(city, states);
   return [];
 }
 
@@ -75,9 +85,11 @@ export function computeAppearance(city: City, v: View) {
     states[i] = stateOf(b, v, onPath, related);
   });
 
-  const pairs = highlightedPairs(city, v, related, states);
+  const arcs = highlightedArcs(city, v, related, states);
   const links = new Uint32Array(
-    pairs.flat().map((id) => city.indexOf.get(id) ?? 0),
+    arcs
+      .flatMap(({ from, to }) => [from, to])
+      .map((id) => city.indexOf.get(id) ?? 0),
   );
 
   const grounds = new Float32Array(

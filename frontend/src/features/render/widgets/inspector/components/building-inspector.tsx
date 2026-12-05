@@ -18,6 +18,7 @@ interface Props {
   repoUrl: string;
   commit: string | null;
   onPick: (n: string) => void;
+  onLink: (otherId: string) => void;
   onAnchor: (id: string) => void;
   onPath: (id: string) => void;
   anchorId: string | null;
@@ -28,6 +29,7 @@ export function BuildingInspector({
   repoUrl,
   commit,
   onPick,
+  onLink,
   onAnchor,
   onPath,
   anchorId,
@@ -214,12 +216,12 @@ export function BuildingInspector({
       )}
       {info.calls.length > 0 && (
         <Section title={`Depends on (${info.calls.length})`}>
-          <FileGroups refs={info.calls} onPick={onPick} />
+          <FileGroups refs={info.calls} onPick={onPick} onLink={onLink} />
         </Section>
       )}
       {info.called_by.length > 0 && (
         <Section title={`Used by (${info.called_by.length})`}>
-          <FileGroups refs={info.called_by} onPick={onPick} />
+          <FileGroups refs={info.called_by} onPick={onPick} onLink={onLink} />
         </Section>
       )}
     </div>

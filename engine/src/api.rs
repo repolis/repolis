@@ -1,9 +1,11 @@
 use bevy::prelude::*;
 use wasm_bindgen::prelude::*;
 
-use crate::appearance::{Appearance, ShowLinks};
+use crate::appearance::Appearance;
+use crate::arcs::{ShowLinks, ShownKinds};
 use crate::camera::CityCamera;
 use crate::events::*;
+use crate::layout::LinkKinds;
 use crate::picking::{frame, Pickable};
 use crate::{CityIndex, CityMap};
 
@@ -24,6 +26,7 @@ enum Command {
     Camera(String),
     Focus(usize),
     Links(bool),
+    Kinds(LinkKinds),
     Appearance(Appearance),
 }
 
@@ -89,6 +92,11 @@ pub fn set_camera_state(state: String) {
 #[wasm_bindgen]
 pub fn set_show_links(show: bool) {
     queue(Command::Links(show));
+}
+
+#[wasm_bindgen]
+pub fn set_link_kinds(calls: bool, types: bool) {
+    queue(Command::Kinds(LinkKinds { calls, types }));
 }
 
 /// See `Appearance` for the array layout.
@@ -166,6 +174,7 @@ pub(crate) fn publish_labels(
 pub(crate) fn consume_commands(
     mut look: ResMut<Appearance>,
     mut show: ResMut<ShowLinks>,
+    mut kinds: ResMut<ShownKinds>,
     mut cam_q: Query<&mut CityCamera>,
     pickables: Query<&Pickable>,
 ) {
@@ -178,6 +187,7 @@ pub(crate) fn consume_commands(
                 }
             }
             Command::Links(on) => show.0 = on,
+            Command::Kinds(k) => kinds.0 = k,
             Command::Appearance(next) => *look = next,
             Command::Camera(state) => {
                 if let Ok(mut cam) = cam_q.single_mut() {

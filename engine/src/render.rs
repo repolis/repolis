@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::AsBindGroup;
 use bevy::shader::ShaderRef;
 
-use crate::layout::{Direction, Link};
+use crate::layout::{Direction, LinkStyle};
 
 // Registered by `embedded_asset!` in lib.rs.
 const FACADE_SHADER: &str = "embedded://engine/shaders/facade.wesl";
@@ -117,19 +117,38 @@ pub const CYCLE_LINKS: LinkColors =
     LinkColors(Color::srgb(1.0, 0.55, 0.58), Color::srgb(0.85, 0.08, 0.14));
 pub const HIGHLIGHT_LINKS: LinkColors =
     LinkColors(Color::srgb(1.0, 0.90, 0.45), Color::srgb(0.95, 0.32, 0.08));
+/// Green, apart from blue calls, red cycles and the orange highlight; violet
+/// vanished against the purple buildings of the default colour mode.
+pub const TYPE_LINKS: LinkColors =
+    LinkColors(Color::srgb(0.60, 0.95, 0.70), Color::srgb(0.10, 0.62, 0.38));
+pub const HOVER_LINKS: LinkColors =
+    LinkColors(Color::srgb(1.0, 1.0, 1.0), Color::srgb(1.0, 0.80, 0.35));
 
-pub fn link_material(
-    materials: &mut Assets<StandardMaterial>,
-    alpha: f32,
-) -> Handle<StandardMaterial> {
+/// Lifts a layer above the one below it, so overlapping arcs do not z-fight.
+pub const CYCLE_LIFT: f32 = 0.6;
+pub const HOVER_LIFT: f32 = 0.8;
+
+pub struct StyledLink {
+    pub style: LinkStyle,
+    /// Where the arc is drawn now; differs from `link.points` while bundled.
+    pub points: Vec<Vec3>,
+    pub opacity: f32,
+}
+
+/// White and opaque: each arc's colour and opacity come from its vertices.
+pub fn link_material(materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
     materials.add(StandardMaterial {
-        base_color: Color::WHITE.with_alpha(alpha),
+        base_color: Color::WHITE,
         alpha_mode: AlphaMode::Blend,
         unlit: true,
         double_sided: true,
         cull_mode: None,
         ..default()
     })
+}
+
+pub fn empty_mesh() -> Mesh {
+    build_link_mesh(&[], 0.0, &ALL_LINKS, &ALL_LINKS)
 }
 
 const TAPER_AT_CALLEE: f32 = 0.8;
@@ -146,37 +165,52 @@ fn toward_callee(direction: Direction, t: f32) -> f32 {
     }
 }
 
-pub fn build_link_mesh(links: &[&Link], vertical: f32, colors: &LinkColors) -> Mesh {
-    let (from, to) = (LinearRgba::from(colors.0), LinearRgba::from(colors.1));
+pub fn build_link_mesh(
+    links: &[StyledLink],
+    vertical: f32,
+    colors: &LinkColors,
+    type_colors: &LinkColors,
+) -> Mesh {
     let mut positions: Vec<[f32; 3]> = Vec::new();
     let mut normals: Vec<[f32; 3]> = Vec::new();
     let mut uvs: Vec<[f32; 2]> = Vec::new();
     let mut vertex_colors: Vec<[f32; 4]> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
 
-    for link in links {
-        let pts = &link.points;
-        if pts.len() < 2 {
+    for StyledLink {
+        style,
+        points,
+        opacity,
+    } in links
+    {
+        if points.len() < 2 {
             continue;
         }
+        let colors = if style.types_only {
+            type_colors
+        } else {
+            colors
+        };
+        let (from, to) = (LinearRgba::from(colors.0), LinearRgba::from(colors.1));
         let base = positions.len() as u32;
-        for (i, &p) in pts.iter().enumerate() {
-            let t = i as f32 / (pts.len() - 1) as f32;
-            let d = toward_callee(link.direction, t);
-            let taper = if link.direction == Direction::Both {
+        for (i, &p) in points.iter().enumerate() {
+            let t = i as f32 / (points.len() - 1) as f32;
+            let d = toward_callee(style.direction, t);
+            let taper = if style.direction == Direction::Both {
                 1.0
             } else {
                 1.0 - TAPER_AT_CALLEE * d
             };
-            let half = link.width * 0.5 * taper;
-            let side = tangent_at(pts, i).xz().normalize_or_zero().perp() * half;
+            let half = style.width * 0.5 * taper;
+            let side = tangent_at(points, i).xz().normalize_or_zero().perp() * half;
             let side = Vec3::new(side.x, 0.0, side.y);
             let p = p + Vec3::Y * vertical;
             positions.extend([(p + side).to_array(), (p - side).to_array()]);
             normals.extend([[0.0, 1.0, 0.0]; 2]);
             uvs.extend([[0.0, t], [1.0, t]]);
-            vertex_colors.extend([from.mix(&to, d).to_f32_array(); 2]);
-            if i + 1 < pts.len() {
+            let color = from.mix(&to, d).with_alpha(*opacity);
+            vertex_colors.extend([color.to_f32_array(); 2]);
+            if i + 1 < points.len() {
                 let a = base + (i as u32) * 2;
                 indices.extend([a, a + 1, a + 3, a, a + 3, a + 2]);
             }

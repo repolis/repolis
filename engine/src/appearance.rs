@@ -1,11 +1,10 @@
 use bevy::prelude::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use crate::events::Target;
-use crate::layout::Link;
 use crate::picking::Pickable;
 use crate::render::*;
-use crate::{CityIndex, HighlightLinkLayer, LinkLayer};
+use crate::CityIndex;
 
 const DIM: u8 = 1;
 const BRIGHT: u8 = 2;
@@ -23,9 +22,6 @@ pub(crate) struct Appearance {
     /// Arcs to highlight, as consecutive pairs of building indices.
     pub links: Vec<u32>,
 }
-
-#[derive(Resource, Default)]
-pub(crate) struct ShowLinks(pub bool);
 
 /// Quantised, so lookalike buildings share a material and batch into one call.
 fn rgb_key(rgb: [f32; 3]) -> u32 {
@@ -48,28 +44,14 @@ fn rgb_at(v: &[f32], i: usize) -> Option<[f32; 3]> {
     v.get(i * 3..i * 3 + 3).map(|c| [c[0], c[1], c[2]])
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_appearance(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut facades: ResMut<Assets<FacadeMaterial>>,
-    mut meshes: ResMut<Assets<Mesh>>,
     mut index: ResMut<CityIndex>,
     look: Res<Appearance>,
-    show: Res<ShowLinks>,
     mut buildings: Query<(&Pickable, &mut MeshMaterial3d<FacadeMaterial>)>,
     grounds: Query<(&Pickable, &MeshMaterial3d<StandardMaterial>)>,
-    highlight_q: Query<(&HighlightLinkLayer, &Mesh3d)>,
-    mut link_layers: Query<&mut Visibility, With<LinkLayer>>,
 ) {
-    if show.is_changed() {
-        for mut vis in &mut link_layers {
-            *vis = if show.0 {
-                Visibility::Inherited
-            } else {
-                Visibility::Hidden
-            };
-        }
-    }
     if !look.is_changed() {
         return;
     }
@@ -112,28 +94,6 @@ pub(crate) fn apply_appearance(
             {
                 m.base_color = Color::srgb(rgb[0], rgb[1], rgb[2]);
             }
-        }
-    }
-
-    let pairs: HashSet<(usize, usize)> = look
-        .links
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&[a, b]| (a.min(b) as usize, a.max(b) as usize))
-        .collect();
-    for (layer, mesh_handle) in &highlight_q {
-        let chosen: Vec<&Link> = index
-            .links
-            .iter()
-            .filter(|l| l.in_cycle == layer.cycles && pairs.contains(&(l.source, l.target)))
-            .collect();
-        if let Some(mut mesh) = meshes.get_mut(&mesh_handle.0) {
-            *mesh = if layer.cycles {
-                build_link_mesh(&chosen, 0.6, &CYCLE_LINKS)
-            } else {
-                build_link_mesh(&chosen, 0.0, &HIGHLIGHT_LINKS)
-            };
         }
     }
 }

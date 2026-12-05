@@ -5,6 +5,14 @@ use serde::Serialize;
 pub enum Target {
     Building(usize),
     District(usize),
+    Link {
+        first_building: usize,
+        second_building: usize,
+    },
+    Bundle {
+        first_district: usize,
+        second_district: usize,
+    },
 }
 
 fn dispatch(event_name: &str, payload: &impl Serialize) {

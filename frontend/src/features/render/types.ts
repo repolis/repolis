@@ -101,6 +101,42 @@ export interface PathInfo {
   hops: string[];
 }
 
+export interface CallPair {
+  from: string;
+  to: string;
+  count: number;
+}
+
+export interface LinkSide {
+  callCount: number;
+  /** The most frequent pairs only; the rest are counted, not listed. */
+  calls: CallPair[];
+  fieldCount: number;
+  fields: string[];
+  inCycle: boolean;
+}
+
+export interface LinkInfo {
+  a: BuildingRef;
+  b: BuildingRef;
+  aToB: LinkSide | null;
+  bToA: LinkSide | null;
+}
+
+export interface BundleInfo {
+  a: DistrictInfo;
+  b: DistrictInfo;
+  /** Each starts in district a, heaviest first. */
+  links: LinkInfo[];
+  callCount: number;
+  fieldCount: number;
+}
+
+export interface LinkKinds {
+  calls: boolean;
+  types: boolean;
+}
+
 export interface HoverInfo {
   kind: string;
   name: string;
@@ -110,6 +146,8 @@ export interface HoverInfo {
 export type SelectPayload =
   | { type: "Building"; data: BuildingInfo }
   | { type: "District"; data: DistrictInfo }
+  | { type: "Link"; data: LinkInfo }
+  | { type: "Bundle"; data: BundleInfo }
   | { type: "None" };
 
 export interface FilterState {

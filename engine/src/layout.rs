@@ -1,7 +1,8 @@
 use crate::data::CityMap;
 use crate::treemap::{area, inset_by_share, squarify};
-use bevy::math::{Rect, Vec2, Vec3};
-use std::collections::HashMap;
+use bevy::math::{Rect, Vec2, Vec3, Vec3Swizzles};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap};
 
 const MIN_FOOTPRINT: f32 = 4.0;
 const MIN_HEIGHT: f32 = 3.0;
@@ -9,6 +10,20 @@ const LOT_MARGIN: f32 = 1.1;
 const STREET_WIDTH: f32 = 4.5;
 const DISTRICT_PADDING: f32 = 7.0;
 const DISTRICT_GAP: f32 = 8.0;
+const INTER_ARC_STEPS: usize = 20;
+const INTRA_ARC_STEPS: usize = 12;
+/// Arcs leave a roof just above it, so they read as starting at the building.
+const ROOF_GAP: f32 = 1.0;
+/// Headroom over the taller end before the span adds height.
+const ARC_CLEARANCE: f32 = 4.0;
+/// How much the span lifts an arc: flatter between districts, where spans
+/// are long and a steep arc would leave the screen.
+const INTER_ARC_RISE: f32 = 0.18;
+const INTRA_ARC_RISE: f32 = 0.28;
+/// A bundled band never gets wider than this, however many arcs it holds.
+const BAND_MAX_WIDTH: f32 = 9.0;
+/// Higher keeps strands in the band longer before they fan out to their ends.
+const FAN_SHARPNESS: f32 = 3.0;
 
 pub struct PlacedBuilding {
     /// Position in city order.
@@ -27,15 +42,139 @@ pub enum Direction {
     Both,
 }
 
+/// The edges of one kind between a pair of buildings, both directions merged.
+#[derive(Default, Clone, Copy)]
+pub struct Flow {
+    pub weight: u32,
+    pub in_cycle: bool,
+    pub forward: bool,
+    pub backward: bool,
+}
+
+impl Flow {
+    fn add(&mut self, other: Flow) {
+        self.weight += other.weight;
+        self.in_cycle |= other.in_cycle;
+        self.forward |= other.forward;
+        self.backward |= other.backward;
+    }
+
+    fn direction(&self) -> Direction {
+        match (self.forward, self.backward) {
+            (true, true) => Direction::Both,
+            (false, true) => Direction::Backward,
+            _ => Direction::Forward,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct LinkKinds {
+    pub calls: bool,
+    pub types: bool,
+}
+
+impl Default for LinkKinds {
+    fn default() -> Self {
+        Self {
+            calls: true,
+            types: true,
+        }
+    }
+}
+
+/// How an arc is drawn once the hidden kinds are left out.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct LinkStyle {
+    pub weight: u32,
+    pub width: f32,
+    pub direction: Direction,
+    pub in_cycle: bool,
+    pub types_only: bool,
+}
+
+/// Kept per kind so a kind filter restyles arcs without a new layout.
 #[derive(Default)]
 pub struct Link {
     pub points: Vec<Vec3>,
-    pub width: f32,
-    pub in_cycle: bool,
-    pub direction: Direction,
-    /// Building indices, in city order.
     pub source: usize,
     pub target: usize,
+    pub calls: Option<Flow>,
+    pub types: Option<Flow>,
+    /// Where this arc lies when bundled: one strand of its bundle's band,
+    /// point for point with `points`. Inside one district, the arc itself,
+    /// which thins away (`band_scale` 0) so the bands are what remains.
+    pub band: Vec<Vec3>,
+    /// Width factor in the band, so a bundle of many arcs stays readable.
+    pub band_scale: f32,
+}
+
+/// One arc per pair of districts, standing for every link between them.
+#[derive(Default)]
+pub struct Bundle {
+    pub points: Vec<Vec3>,
+    pub first_district: usize,
+    pub second_district: usize,
+    pub calls: Option<Flow>,
+    pub types: Option<Flow>,
+    pub members: Vec<usize>,
+}
+
+impl Link {
+    /// `bundling` 0 is the arc's own shape, 1 its strand in the band.
+    pub fn points_at(&self, bundling: f32) -> Cow<'_, [Vec3]> {
+        if self.band.len() != self.points.len() || bundling <= 0.0 {
+            return Cow::Borrowed(&self.points);
+        }
+        self.points
+            .iter()
+            .zip(&self.band)
+            .map(|(own, strand)| own.lerp(*strand, bundling))
+            .collect()
+    }
+
+    pub fn width_factor_at(&self, bundling: f32) -> f32 {
+        if self.band.is_empty() {
+            return 1.0;
+        }
+        1.0 + (self.band_scale - 1.0) * bundling
+    }
+
+    pub fn style(&self, kinds: LinkKinds) -> Option<LinkStyle> {
+        style_of(self.calls, self.types, kinds)
+    }
+
+    pub fn in_cycle(&self) -> bool {
+        self.style(LinkKinds::default())
+            .is_some_and(|style| style.in_cycle)
+    }
+
+    pub fn full_width(&self) -> f32 {
+        self.style(LinkKinds::default())
+            .map_or(0.0, |style| style.width)
+    }
+}
+
+impl Bundle {
+    pub fn style(&self, kinds: LinkKinds) -> Option<LinkStyle> {
+        style_of(self.calls, self.types, kinds)
+    }
+}
+
+fn style_of(calls: Option<Flow>, types: Option<Flow>, kinds: LinkKinds) -> Option<LinkStyle> {
+    let calls = calls.filter(|_| kinds.calls);
+    let types = types.filter(|_| kinds.types);
+    let mut flow = calls.or(types)?;
+    if let (Some(_), Some(t)) = (calls, types) {
+        flow.add(t);
+    }
+    Some(LinkStyle {
+        weight: flow.weight,
+        width: (0.45 + (flow.weight as f32).ln_1p() * 0.5).min(3.0),
+        direction: flow.direction(),
+        in_cycle: flow.in_cycle,
+        types_only: calls.is_none(),
+    })
 }
 
 #[derive(Default)]
@@ -46,6 +185,7 @@ pub struct LayoutResult {
     pub blocks: Vec<Rect>,
     pub lane_lines: Vec<Rect>,
     pub links: Vec<Link>,
+    pub bundles: Vec<Bundle>,
     pub radius: f32,
 }
 
@@ -117,13 +257,15 @@ pub fn compute_layout(city: &CityMap) -> LayoutResult {
         districts.push(ground);
     }
 
-    let links = build_links(city, &buildings);
+    let mut links = build_links(city, &buildings);
+    let bundles = build_bundles(&mut links, &buildings, &districts);
     LayoutResult {
         districts,
         buildings,
         blocks,
         lane_lines,
         links,
+        bundles,
         radius: half.max(50.0),
     }
 }
@@ -256,24 +398,6 @@ fn edge_on_bounds(from: Vec2, to: Vec2, bounds: Rect) -> bool {
     }
 }
 
-#[derive(Default)]
-struct MergedEdge {
-    weight: u32,
-    in_cycle: bool,
-    forward: bool,
-    backward: bool,
-}
-
-impl MergedEdge {
-    fn direction(&self) -> Direction {
-        match (self.forward, self.backward) {
-            (true, true) => Direction::Both,
-            (false, true) => Direction::Backward,
-            _ => Direction::Forward,
-        }
-    }
-}
-
 /// Arcs, not ground roads: a road centre to centre would cross every building between.
 fn build_links(city: &CityMap, buildings: &[PlacedBuilding]) -> Vec<Link> {
     let ids: Vec<&str> = city
@@ -285,7 +409,7 @@ fn build_links(city: &CityMap, buildings: &[PlacedBuilding]) -> Vec<Link> {
         buildings.iter().map(|b| (ids[b.order], b)).collect();
 
     // Collapse reciprocal edges; A->B and B->A would overlap exactly.
-    let mut merged: HashMap<(usize, usize), MergedEdge> = HashMap::new();
+    let mut merged: HashMap<(usize, usize), Link> = HashMap::new();
     for e in &city.dependencies {
         let (Some(source), Some(target)) =
             (placed.get(e.source.as_str()), placed.get(e.target.as_str()))
@@ -297,48 +421,191 @@ fn build_links(city: &CityMap, buildings: &[PlacedBuilding]) -> Vec<Link> {
         }
         let low = source.order.min(target.order);
         let high = source.order.max(target.order);
-        let edge = merged.entry((low, high)).or_default();
-        edge.weight += e.weight.max(1);
-        edge.in_cycle |= e.in_cycle;
-        if source.order < target.order {
-            edge.forward = true;
+        let link = merged.entry((low, high)).or_default();
+        let flow = if e.kind == "type" {
+            &mut link.types
         } else {
-            edge.backward = true;
-        }
+            &mut link.calls
+        };
+        flow.get_or_insert_default().add(Flow {
+            weight: e.weight.max(1),
+            in_cycle: e.in_cycle,
+            forward: source.order < target.order,
+            backward: source.order > target.order,
+        });
     }
 
     let by_order: HashMap<usize, &PlacedBuilding> =
         buildings.iter().map(|b| (b.order, b)).collect();
     let mut links: Vec<Link> = merged
         .into_iter()
-        .map(|((low, high), edge)| Link {
+        .map(|((low, high), link)| Link {
             points: arc(by_order[&low], by_order[&high]),
-            width: (0.45 + (edge.weight as f32).ln_1p() * 0.5).min(3.0),
-            in_cycle: edge.in_cycle,
-            direction: edge.direction(),
             source: low,
             target: high,
+            ..link
         })
         .collect();
     links.sort_by_key(|l| (l.source, l.target));
     links
 }
 
-fn arc(src: &PlacedBuilding, tgt: &PlacedBuilding) -> Vec<Vec3> {
-    let inter = src.district != tgt.district;
-    let start = Vec3::new(src.center.x, src.size.y + 1.0, src.center.y);
-    let end = Vec3::new(tgt.center.x, tgt.size.y + 1.0, tgt.center.y);
-    let span = src.center.distance(tgt.center);
-    let mut control = (start + end) * 0.5;
-    control.y = src.size.y.max(tgt.size.y) + 4.0 + span * if inter { 0.18 } else { 0.28 };
+/// Links inside one district stay out: a bundle answers "how do these parts relate".
+fn build_bundles(
+    links: &mut [Link],
+    buildings: &[PlacedBuilding],
+    districts: &[Rect],
+) -> Vec<Bundle> {
+    let mut district_of = vec![0; buildings.len()];
+    let mut height_sum = vec![0.0_f32; districts.len()];
+    let mut count = vec![0_u32; districts.len()];
+    for b in buildings {
+        district_of[b.order] = b.district;
+        height_sum[b.district] += b.size.y;
+        count[b.district] += 1;
+    }
+    let typical: Vec<f32> = height_sum
+        .iter()
+        .zip(&count)
+        .map(|(&sum, &n)| sum / n.max(1) as f32)
+        .collect();
 
-    let steps = if inter { 20 } else { 12 };
+    let mut members: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
+    for (i, link) in links.iter_mut().enumerate() {
+        let (from, to) = (district_of[link.source], district_of[link.target]);
+        if from != to {
+            members
+                .entry((from.min(to), from.max(to)))
+                .or_default()
+                .push(i);
+        } else {
+            link.band = link.points.clone();
+            link.band_scale = 0.0;
+        }
+    }
+
+    members
+        .into_iter()
+        .map(|((low, high), held)| {
+            let mut bundle = Bundle {
+                points: bundle_arc(
+                    districts[low].center(),
+                    typical[low],
+                    districts[high].center(),
+                    typical[high],
+                ),
+                first_district: low,
+                second_district: high,
+                ..Default::default()
+            };
+            // City order runs district by district, so a link's direction carries over.
+            for &i in &held {
+                merge_flow(&mut bundle.calls, links[i].calls);
+                merge_flow(&mut bundle.types, links[i].types);
+            }
+            lay_strands(links, &held, &bundle.points);
+            bundle.members = held;
+            bundle
+        })
+        .collect()
+}
+
+fn merge_flow(into: &mut Option<Flow>, flow: Option<Flow>) {
+    if let Some(flow) = flow {
+        into.get_or_insert_default().add(flow);
+    }
+}
+
+/// Packs the bundle's arcs side by side across its curve, ordered by where
+/// each starts, so they fan out to their buildings without crossing there.
+fn lay_strands(links: &mut [Link], held: &[usize], centre: &[Vec3]) {
+    let total: f32 = held.iter().map(|&i| links[i].full_width()).sum();
+    let scale = (BAND_MAX_WIDTH / total.max(1e-3)).min(1.0);
+    let (first, last) = (centre[0], centre[centre.len() - 1]);
+    let along = (last - first).xz().normalize_or_zero();
+    let across = Vec3::new(-along.y, 0.0, along.x);
+
+    let mut order = held.to_vec();
+    order.sort_by(|&a, &b| {
+        let side = |i: usize| across.dot(links[i].points[0] - first);
+        side(a).total_cmp(&side(b))
+    });
+    let mut offset = -total * scale * 0.5;
+    for i in order {
+        let width = links[i].full_width() * scale;
+        let lateral = across * (offset + width * 0.5);
+        offset += width;
+        links[i].band = strand(&links[i].points, centre, lateral);
+        links[i].band_scale = scale;
+    }
+}
+
+fn strand(own: &[Vec3], centre: &[Vec3], lateral: Vec3) -> Vec<Vec3> {
+    let n = own.len();
+    if n != centre.len() || n < 2 {
+        return Vec::new();
+    }
+    let to_start = own[0] - centre[0];
+    let to_end = own[n - 1] - centre[n - 1];
+    (0..n)
+        .map(|i| {
+            let t = i as f32 / (n - 1) as f32;
+            let fan = (2.0 * t - 1.0).abs().powf(FAN_SHARPNESS);
+            centre[i] + lateral * (1.0 - fan) + to_start.lerp(to_end, t) * fan
+        })
+        .collect()
+}
+
+/// Shaped like an arc between two typical buildings of the districts: above
+/// the tallest tower, the band left the screen. As many points as an arc
+/// between districts, so strands match point for point.
+fn bundle_arc(from: Vec2, from_height: f32, to: Vec2, to_height: f32) -> Vec<Vec3> {
+    let ends = ArcEnds {
+        from,
+        from_height,
+        to,
+        to_height,
+    };
+    arc_between(ends, INTER_ARC_RISE, INTER_ARC_STEPS)
+}
+
+struct ArcEnds {
+    from: Vec2,
+    from_height: f32,
+    to: Vec2,
+    to_height: f32,
+}
+
+fn arc_between(ends: ArcEnds, rise: f32, steps: usize) -> Vec<Vec3> {
+    let start = Vec3::new(ends.from.x, ends.from_height + ROOF_GAP, ends.from.y);
+    let end = Vec3::new(ends.to.x, ends.to_height + ROOF_GAP, ends.to.y);
+    let span = ends.from.distance(ends.to);
+    let mut control = (start + end) * 0.5;
+    control.y = ends.from_height.max(ends.to_height) + ARC_CLEARANCE + span * rise;
+    bezier(start, control, end, steps)
+}
+
+fn bezier(start: Vec3, control: Vec3, end: Vec3, steps: usize) -> Vec<Vec3> {
     (0..=steps)
         .map(|i| {
             let t = i as f32 / steps as f32;
             start.lerp(control, t).lerp(control.lerp(end, t), t)
         })
         .collect()
+}
+
+fn arc(src: &PlacedBuilding, tgt: &PlacedBuilding) -> Vec<Vec3> {
+    let ends = ArcEnds {
+        from: src.center,
+        from_height: src.size.y,
+        to: tgt.center,
+        to_height: tgt.size.y,
+    };
+    if src.district != tgt.district {
+        arc_between(ends, INTER_ARC_RISE, INTER_ARC_STEPS)
+    } else {
+        arc_between(ends, INTRA_ARC_RISE, INTRA_ARC_STEPS)
+    }
 }
 
 #[cfg(test)]
@@ -438,7 +705,13 @@ mod tests {
         let dirs: Vec<_> = compute_layout(&c)
             .links
             .iter()
-            .map(|l| (l.source, l.target, l.direction))
+            .map(|l| {
+                (
+                    l.source,
+                    l.target,
+                    l.style(LinkKinds::default()).unwrap().direction,
+                )
+            })
             .collect();
         assert_eq!(
             dirs,
@@ -448,5 +721,87 @@ mod tests {
                 (1, 2, Direction::Both),
             ]
         );
+    }
+
+    #[test]
+    fn hiding_a_kind_restyles_or_hides_the_arc() {
+        let mut c = city(&[("a", 3)]);
+        let edge = |s: usize, t: usize, kind: &str| crate::data::DependencyEdge {
+            source: format!("a/f{s}.c::T{s}"),
+            target: format!("a/f{t}.c::T{t}"),
+            weight: 4,
+            kind: kind.into(),
+            ..Default::default()
+        };
+        c.dependencies = vec![edge(0, 1, "call"), edge(1, 0, "type"), edge(0, 2, "type")];
+        let links = compute_layout(&c).links;
+        let only = |calls, types| LinkKinds { calls, types };
+
+        let both = links[0].style(LinkKinds::default()).unwrap();
+        let calls = links[0].style(only(true, false)).unwrap();
+        assert_eq!(both.direction, Direction::Both);
+        assert_eq!(calls.direction, Direction::Forward);
+        assert!(calls.width < both.width, "width ignores the hidden kind");
+
+        assert!(links[1].style(only(true, false)).is_none());
+        assert!(links[1].style(only(false, true)).unwrap().types_only);
+    }
+
+    #[test]
+    fn bundles_merge_links_between_districts_only() {
+        let mut c = city(&[("a", 2), ("b", 2)]);
+        let edge = |s: &str, t: &str, weight: u32| crate::data::DependencyEdge {
+            source: s.into(),
+            target: t.into(),
+            weight,
+            kind: "call".into(),
+            ..Default::default()
+        };
+        c.dependencies = vec![
+            edge("a/f0.c::T0", "b/f0.c::T0", 3),
+            edge("a/f1.c::T1", "b/f1.c::T1", 2),
+            edge("b/f0.c::T0", "a/f1.c::T1", 1),
+            edge("a/f0.c::T0", "a/f1.c::T1", 9),
+        ];
+        let bundles = compute_layout(&c).bundles;
+        assert_eq!(
+            bundles.len(),
+            1,
+            "the link inside district a is not bundled"
+        );
+        let style = bundles[0].style(LinkKinds::default()).unwrap();
+        assert_eq!(bundles[0].first_district, 0);
+        assert_eq!(bundles[0].second_district, 1);
+        assert_eq!(style.weight, 6);
+        assert_eq!(style.direction, Direction::Both);
+    }
+
+    #[test]
+    fn strands_keep_their_ends_and_run_inside_the_band() {
+        let mut c = city(&[("a", 4), ("b", 4)]);
+        c.dependencies = (0..4)
+            .map(|i| crate::data::DependencyEdge {
+                source: format!("a/f{i}.c::T{i}"),
+                target: format!("b/f{i}.c::T{i}"),
+                weight: 50,
+                kind: "call".into(),
+                ..Default::default()
+            })
+            .collect();
+        let r = compute_layout(&c);
+        let centre = &r.bundles[0].points;
+        let mid = centre.len() / 2;
+        for link in &r.links {
+            let (own, band) = (&link.points, &link.band);
+            assert_eq!(band.len(), own.len());
+            assert!(band[0].distance(own[0]) < 1e-3, "strand left its start");
+            assert!(band[own.len() - 1].distance(own[own.len() - 1]) < 1e-3);
+            assert!(
+                band[mid].distance(centre[mid]) <= BAND_MAX_WIDTH * 0.5 + 1e-3,
+                "strand strays outside the band"
+            );
+            assert_eq!(*link.points_at(0.0), **own);
+            assert_eq!(*link.points_at(1.0), **band);
+        }
     }
 }

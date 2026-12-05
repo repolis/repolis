@@ -1,9 +1,13 @@
 import { useState, type ReactNode } from "react";
 
+import { KindChip } from "../components/kind-chip";
 import { ToggleChip } from "../components/toggle-chip";
-import type { CitySummary, FilterState } from "../types";
+import type { CitySummary, FilterState, LinkKinds } from "../types";
 import { COLOR_MODES } from "../utils/color-modes";
 import { EMPTY_FILTER } from "../utils/filter";
+
+const FILTER_HELP =
+  'Buildings that do not match fade out rather than disappear, so a match is still read in context. "No callers" is a question, not a verdict: a library\'s whole public surface has none.';
 
 function activeCount(f: FilterState): number {
   return (Object.keys(EMPTY_FILTER) as (keyof FilterState)[]).filter(
@@ -16,10 +20,12 @@ interface Props {
   mode: string;
   filter: FilterState;
   links: boolean;
+  kinds: LinkKinds;
   table: boolean;
   onMode: (m: string) => void;
   onFilter: (f: FilterState) => void;
   onLinks: (on: boolean) => void;
+  onKinds: (kinds: LinkKinds) => void;
   onTable: (on: boolean) => void;
   children?: ReactNode;
 }
@@ -29,10 +35,12 @@ export function ViewControls({
   mode,
   filter,
   links,
+  kinds,
   table,
   onMode,
   onFilter,
   onLinks,
+  onKinds,
   onTable,
   children,
 }: Props) {
@@ -76,6 +84,24 @@ export function ViewControls({
           </button>
         )}
         <ToggleChip on={links} label="Links" onClick={() => onLinks(!links)} />
+        {links && (
+          <>
+            <KindChip
+              on={kinds.calls}
+              label="calls"
+              arcColor="bg-sky-400"
+              title="Arcs where one calls the other"
+              onClick={() => onKinds({ ...kinds, calls: !kinds.calls })}
+            />
+            <KindChip
+              on={kinds.types}
+              label="types"
+              arcColor="bg-emerald-400"
+              title="Arcs where one has a field of the other's type"
+              onClick={() => onKinds({ ...kinds, types: !kinds.types })}
+            />
+          </>
+        )}
         <ToggleChip on={table} label="Table" onClick={() => onTable(!table)} />
       </div>
 
@@ -182,10 +208,7 @@ export function ViewControls({
           </div>
 
           <div className="border-t border-gray-800 pt-1.5 text-[10px] leading-snug text-gray-500">
-            Buildings that do not match fade out rather than disappear, so a
-            match is still read in context. &quot;No callers&quot; is a
-            question, not a verdict: a library&apos;s whole public surface has
-            none.
+            {FILTER_HELP}
           </div>
         </div>
       )}

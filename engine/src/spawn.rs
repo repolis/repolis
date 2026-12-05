@@ -3,10 +3,10 @@ use std::f32::consts::FRAC_PI_2;
 
 use crate::appearance::material_set;
 use crate::events::Target;
-use crate::layout::{LayoutResult, Link};
+use crate::layout::LayoutResult;
 use crate::picking::Pickable;
 use crate::render::*;
-use crate::{CityElement, CityIndex, HighlightLinkLayer, LinkLayer};
+use crate::{CityElement, CityIndex, HighlightLinkLayer, HoverLinkLayer, LayerKind, LinkLayer};
 use crate::{BUILDING_BASE, DISTRICT_TOP, GROUND_Y, PAVEMENT_Y};
 
 struct Slab<'a> {
@@ -125,35 +125,33 @@ pub(crate) fn spawn_city(
         ));
     }
 
-    // All arcs start hidden: every dependency at once is unreadable.
-    let links = result.links;
-    let all: Vec<&Link> = links.iter().collect();
-    commands.spawn((
-        Mesh3d(meshes.add(build_link_mesh(&all, 0.0, &ALL_LINKS))),
-        MeshMaterial3d(link_material(materials, 0.30)),
-        Visibility::Hidden,
-        LinkLayer,
-        CityElement,
-    ));
-
-    // Cycles in red on top: the one thing a file tree cannot show.
-    let cycle_links: Vec<&Link> = links.iter().filter(|l| l.in_cycle).collect();
-    commands.spawn((
-        Mesh3d(meshes.add(build_link_mesh(&cycle_links, 0.6, &CYCLE_LINKS))),
-        MeshMaterial3d(link_material(materials, 1.0)),
-        Visibility::Hidden,
-        LinkLayer,
-        CityElement,
-    ));
-
+    // Empty until `apply_links`, which knows the kinds shown. Hidden at first:
+    // every dependency at once is unreadable.
+    for kind in [LayerKind::Arcs, LayerKind::Cycles] {
+        commands.spawn((
+            Mesh3d(meshes.add(empty_mesh())),
+            MeshMaterial3d(link_material(materials)),
+            Visibility::Hidden,
+            LinkLayer(kind),
+            CityElement,
+        ));
+    }
     for cycles in [false, true] {
         commands.spawn((
-            Mesh3d(meshes.add(build_link_mesh(&[], 0.0, &HIGHLIGHT_LINKS))),
-            MeshMaterial3d(link_material(materials, 1.0)),
+            Mesh3d(meshes.add(empty_mesh())),
+            MeshMaterial3d(link_material(materials)),
             HighlightLinkLayer { cycles },
             CityElement,
         ));
     }
+    commands.spawn((
+        Mesh3d(meshes.add(empty_mesh())),
+        MeshMaterial3d(link_material(materials)),
+        HoverLinkLayer,
+        CityElement,
+    ));
 
-    index.links = links;
+    index.bundling = vec![0.0; result.links.len()];
+    index.links = result.links;
+    index.bundles = result.bundles;
 }

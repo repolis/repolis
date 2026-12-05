@@ -1,17 +1,33 @@
 import type {
   BuildingInfo,
   BuildingRef,
+  BundleInfo,
   CitySummary,
   DistrictInfo,
   HoverInfo,
+  LinkInfo,
   PathInfo,
   SelectPayload,
 } from "../types";
+import {
+  buildBundles,
+  bundleSummary,
+  bundleTitle,
+  districtPairKey,
+} from "./bundles";
 import { scalesFor, type Scales } from "./color-modes";
+import {
+  buildLinks,
+  heavierSideFirst,
+  linkKey,
+  linkSummary,
+  linkTitle,
+  type RawEdge,
+} from "./links";
 
 export interface RawCity {
   districts: RawDistrict[];
-  dependencies: { source: string; target: string }[] | null;
+  dependencies: RawEdge[] | null;
   stats: RawStats;
 }
 
@@ -45,7 +61,17 @@ type RawStats = Omit<
 };
 
 export type EngineTarget =
-  { type: "Building" | "District"; index: number } | null | undefined;
+  | { type: "Building" | "District"; index: number }
+  | {
+      type: "Link";
+      index: { first_building: number; second_building: number };
+    }
+  | {
+      type: "Bundle";
+      index: { first_district: number; second_district: number };
+    }
+  | null
+  | undefined;
 export interface PathQuery {
   from_id: string;
   to_id: string;
@@ -59,6 +85,8 @@ export interface City {
   list: BuildingInfo[];
   indexOf: Map<string, number>;
   adj: Map<string, Set<string>>;
+  links: Map<string, LinkInfo>;
+  bundles: Map<string, BundleInfo>;
   scales: Scales;
 }
 
@@ -75,8 +103,13 @@ const byCountThenName = (a: [string, number], b: [string, number]) =>
 
 export function buildCity(raw: RawCity): City {
   const refs = new Map<string, BuildingRef>();
-  for (const d of raw.districts)
-    for (const b of d.buildings ?? []) refs.set(b.id, refOf(b));
+  const districtOf = new Map<string, number>();
+  raw.districts.forEach((d, i) => {
+    for (const b of d.buildings ?? []) {
+      refs.set(b.id, refOf(b));
+      districtOf.set(b.id, i);
+    }
+  });
 
   const callees = new Map<string, string[]>();
   const callers = new Map<string, string[]>();
@@ -155,6 +188,7 @@ export function buildCity(raw: RawCity): City {
     })),
   };
 
+  const links = buildLinks(raw.dependencies ?? [], refs);
   return {
     summary,
     buildings,
@@ -162,11 +196,32 @@ export function buildCity(raw: RawCity): City {
     list: all,
     indexOf: new Map(all.map((b, i) => [b.id, i])),
     adj,
+    links,
+    bundles: buildBundles(links.values(), districtOf, summary.districts),
     scales: scalesFor(all),
   };
 }
 
+export function linkBetween(city: City, a: string, b: string): LinkInfo | null {
+  return city.links.get(linkKey(a, b)) ?? null;
+}
+
 export function selection(city: City, t: EngineTarget): SelectPayload {
+  if (t?.type === "Bundle") {
+    const { first_district, second_district } = t.index;
+    const bundle = city.bundles.get(
+      districtPairKey(first_district, second_district),
+    );
+    return bundle ? { type: "Bundle", data: bundle } : { type: "None" };
+  }
+  if (t?.type === "Link") {
+    const first = city.list[t.index.first_building]?.id ?? "";
+    const second = city.list[t.index.second_building]?.id ?? "";
+    const link = linkBetween(city, first, second);
+    return link
+      ? { type: "Link", data: heavierSideFirst(link) }
+      : { type: "None" };
+  }
   if (t?.type === "Building" && city.list[t.index])
     return { type: "Building", data: city.list[t.index] };
   if (t?.type === "District" && city.summary.districts[t.index])
@@ -187,6 +242,18 @@ export function hoverInfo(city: City, t: EngineTarget): HoverInfo | null {
       kind: "district",
       name: s.data.name,
       detail: `${s.data.building_count} entities, ${s.data.typology}`,
+    };
+  if (s.type === "Bundle")
+    return {
+      kind: "link",
+      name: bundleTitle(s.data),
+      detail: `${bundleSummary(s.data)}; click for details`,
+    };
+  if (s.type === "Link")
+    return {
+      kind: "link",
+      name: linkTitle(s.data),
+      detail: `${linkSummary(s.data)}; click for details`,
     };
   return null;
 }

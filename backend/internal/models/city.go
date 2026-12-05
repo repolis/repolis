@@ -66,6 +66,15 @@ type DependencyEdge struct {
 	Kind   string `json:"kind"`
 	// InCycle is true when both ends sit in the same dependency cycle.
 	InCycle bool `json:"in_cycle"`
+	// Most frequent first, capped; the weight still counts every call.
+	Calls  []CallPair `json:"calls,omitempty"`
+	Fields []string   `json:"fields,omitempty"`
+}
+
+type CallPair struct {
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Count int    `json:"count"`
 }
 
 // A strongly connected component with more than one member.

@@ -22,7 +22,7 @@ export function Legend({ summary, mode = "typology" }: Props) {
         className="flex w-full items-center justify-between px-3 py-2 text-left font-semibold"
         onClick={() => setOpen(!open)}
       >
-        <span>Legend &amp; stats</span>
+        <span>{"Legend & stats"}</span>
         <span className="text-gray-500">{open ? "-" : "+"}</span>
       </button>
 
@@ -39,8 +39,19 @@ export function Legend({ summary, mode = "typology" }: Props) {
               Arcs darken and narrow toward the code being called
             </div>
             <div className="flex items-center gap-1.5 text-gray-300">
+              <span className="inline-block h-0.5 w-3.5 rounded-sm bg-sky-400" />
+              Blue arc = calls
+            </div>
+            <div className="flex items-center gap-1.5 text-gray-300">
+              <span className="inline-block h-0.5 w-3.5 rounded-sm bg-emerald-400" />
+              Green arc = field types only
+            </div>
+            <div className="flex items-center gap-1.5 text-gray-300">
               <span className="inline-block h-0.5 w-3.5 rounded-sm bg-red-500" />
               Red arc = dependency cycle
+            </div>
+            <div className="text-gray-300">
+              Zoomed out, arcs between districts merge into bands
             </div>
           </div>
 

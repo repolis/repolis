@@ -7,6 +7,7 @@ import {
   reset_camera,
   set_appearance,
   set_camera_state,
+  set_link_kinds,
   set_show_links,
 } from "@/wasm/engine";
 
@@ -20,6 +21,7 @@ import type {
   BuildingInfo,
   CitySummary,
   HoverInfo,
+  LinkKinds,
   PathInfo,
   SelectPayload,
 } from "./types";
@@ -27,6 +29,7 @@ import { computeAppearance } from "./utils/appearance";
 import {
   buildCity,
   hoverInfo,
+  linkBetween,
   pathInfo,
   resolveSymbol,
   selection as toSelection,
@@ -35,6 +38,7 @@ import {
 } from "./utils/city";
 import { isVisible } from "./utils/filter";
 import { closedLoop, shortestPath } from "./utils/graph";
+import { startingFrom } from "./utils/links";
 import { pinnedPath, splitCommit } from "./utils/permalink";
 import { decodeView } from "./utils/url-state";
 import { CycleList } from "./widgets/cycle-list";
@@ -46,11 +50,49 @@ import { TopTable } from "./widgets/top-table";
 import { ViewControls } from "./widgets/view-controls";
 
 const NOTHING: SelectPayload = { type: "None" };
+const ALL_KINDS: LinkKinds = { calls: true, types: true };
+
+function bundleGroup(selection: SelectPayload) {
+  if (selection.type !== "Bundle") return null;
+  const links = selection.data.links;
+  return {
+    members: new Set(links.flatMap((l) => [l.a.id, l.b.id])),
+    arcs: links.map((l) => ({ from: l.a.id, to: l.b.id })),
+  };
+}
+
+function linkEnds(selection: SelectPayload): string[] {
+  if (selection.type !== "Link") return [];
+  return [selection.data.a.id, selection.data.b.id];
+}
+
+function highlightedPath(
+  traced: TracedPath | null,
+  focused: Cycle | null,
+  selection: SelectPayload,
+): string[] {
+  if (traced) return traced.ids;
+  if (focused) return closedLoop(focused.loop);
+  return linkEnds(selection);
+}
+
+function tooltipHover(
+  selection: SelectPayload,
+  hover: HoverInfo | null,
+): HoverInfo | null {
+  if (selection.type === "None" || hover?.kind === "link") return hover;
+  return null;
+}
 
 interface Cycle {
   id: number;
   loops: string[][];
   loop: string[];
+}
+
+interface TracedPath {
+  ids: string[];
+  info: PathInfo;
 }
 
 export default function RenderPage() {
@@ -64,6 +106,7 @@ export default function RenderPage() {
   const [filter, setFilter] = useState(initial.filter);
   const [timelineDay, setTimelineDay] = useState(initial.timeline);
   const [links, setLinks] = useState(false);
+  const [kinds, setKinds] = useState(ALL_KINDS);
   const [table, setTable] = useState(false);
   const [cycle, setCycle] = useState<Cycle | null>(null);
 
@@ -74,9 +117,7 @@ export default function RenderPage() {
   const [anchor, setAnchor] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const [path, setPath] = useState<{ ids: string[]; info: PathInfo } | null>(
-    null,
-  );
+  const [path, setPath] = useState<TracedPath | null>(null);
 
   const city = useRef<City | null>(null);
   const restored = useRef(false);
@@ -130,10 +171,38 @@ export default function RenderPage() {
       filter,
       timeline: timelineDay,
       selectedId,
-      path: path?.ids ?? (focused ? closedLoop(focused.loop) : []),
+      path: highlightedPath(path, focused, selection),
+      group: bundleGroup(selection),
     });
     set_appearance(a.colors, a.states, a.grounds, a.links);
-  }, [summary, mode, filter, timelineDay, selectedId, path, focused]);
+  }, [
+    summary,
+    mode,
+    filter,
+    timelineDay,
+    selectedId,
+    path,
+    focused,
+    selection,
+  ]);
+
+  function showKinds(next: LinkKinds) {
+    setKinds(next);
+    set_link_kinds(next.calls, next.types);
+  }
+
+  function showLinks(on: boolean) {
+    setLinks(on);
+    set_show_links(on);
+    if (!on) showKinds(ALL_KINDS);
+  }
+
+  function openLink(fromId: string, toId: string) {
+    const link = city.current && linkBetween(city.current, fromId, toId);
+    if (!link) return;
+    setPath(null);
+    setSelection({ type: "Link", data: startingFrom(link, fromId) });
+  }
 
   function pick(nameOrId: string) {
     const id = city.current && resolveSymbol(city.current, nameOrId);
@@ -185,6 +254,7 @@ export default function RenderPage() {
       <canvas
         id="bevy-canvas"
         className="h-full w-full"
+        style={{ cursor: hover?.kind === "link" ? "pointer" : undefined }}
         onContextMenu={(e) => e.preventDefault()}
       />
 
@@ -212,10 +282,9 @@ export default function RenderPage() {
             links={links}
             onMode={setMode}
             onFilter={setFilter}
-            onLinks={(on) => {
-              setLinks(on);
-              set_show_links(on);
-            }}
+            onLinks={showLinks}
+            kinds={kinds}
+            onKinds={showKinds}
             table={table}
             onTable={setTable}
           >
@@ -253,6 +322,7 @@ export default function RenderPage() {
               setPath(null);
             }}
             onPick={pick}
+            onLink={openLink}
             onAnchor={pinAnchor}
             onPath={tracePathTo}
             anchorId={anchor?.id ?? null}
@@ -262,7 +332,7 @@ export default function RenderPage() {
             path={path?.info ?? null}
             onClear={clearPath}
           />
-          <Tooltip hover={selection.type === "None" ? hover : null} />
+          <Tooltip hover={tooltipHover(selection, hover)} />
           <Timeline
             summary={summary}
             day={timelineDay}

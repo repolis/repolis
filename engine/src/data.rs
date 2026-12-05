@@ -23,6 +23,8 @@ pub struct DependencyEdge {
     pub source: String,
     pub target: String,
     pub weight: u32,
+    /// "call" or "type".
+    pub kind: String,
     pub in_cycle: bool,
 }
 
