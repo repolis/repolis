@@ -11,7 +11,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/shared/ui/button";
 import { HammerIcon } from "@/shared/ui/icons/hammer-icon";
 
-import { DEFAULT_HOST, hasHost, readRepoInput } from "../utils/repo-input";
+import {
+  DEFAULT_HOST,
+  hasHost,
+  readRepoInput,
+  shortForm,
+} from "../utils/repo-input";
 import { HostChip } from "./host-chip";
 
 interface FormState {
@@ -97,7 +102,8 @@ export function RepoForm() {
   function shorten(text: string): boolean {
     const ref = readRepoInput(text, host);
     if ("error" in ref) return false;
-    const short = `${ref.owner}/${ref.repo}`;
+    const short = shortForm(ref);
+    if (!short) return false;
     setHost(ref.host);
     edit(short);
     if (short !== text.trim()) play(field.current, SETTLE);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasHost, readRepoInput } from "../utils/repo-input";
+import { hasHost, readRepoInput, shortForm } from "../utils/repo-input";
 
 const ACCEPTED = [
   ["tsoding/nothing", "github.com", "tsoding", "nothing"],
@@ -80,6 +80,12 @@ describe("readRepoInput", () => {
     },
   );
 
+  it("rejects an unknown host when another forge is in the chip", () => {
+    expect(readRepoInput("example.com/a/b", "codeberg.org")).toHaveProperty(
+      "error",
+    );
+  });
+
   it("asks for input when the field is empty", () => {
     expect(readRepoInput("   ")).toEqual({
       error: "Paste a repository link or owner/name",
@@ -119,4 +125,18 @@ describe("hasHost", () => {
       expect(hasHost(input)).toBe(false);
     },
   );
+});
+
+describe("shortForm", () => {
+  it("gives owner/repo when it reads back the same", () => {
+    expect(
+      shortForm({ host: "gitlab.com", owner: "alice.dev", repo: "project" }),
+    ).toBe("alice.dev/project");
+  });
+
+  it("keeps the full link when the owner reads as a host", () => {
+    expect(
+      shortForm({ host: "gitlab.com", owner: "github.com", repo: "project" }),
+    ).toBeNull();
+  });
 });

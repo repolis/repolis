@@ -57,8 +57,10 @@ function isRepoName(segment: string): boolean {
   return isName(segment) && !GIT_SUFFIX.test(segment);
 }
 
-function looksLikeOtherHost(host: string, owner: string): boolean {
-  return host === GITHUB && owner.includes(".");
+function looksLikeOtherHost(link: Link, host: string, owner: string): boolean {
+  if (!owner.includes(".")) return false;
+  const pageLinkWithoutHost = link.host === null && link.path.length > 2;
+  return host === GITHUB || pageLinkWithoutHost;
 }
 
 function unsupportedHost(): { error: string } {
@@ -82,7 +84,7 @@ export function readRepoInput(
 
   const project = projectPath(host, link.path);
   const [owner = "", name = ""] = project;
-  if (looksLikeOtherHost(host, owner)) return unsupportedHost();
+  if (looksLikeOtherHost(link, host, owner)) return unsupportedHost();
 
   const repo = name.replace(GIT_SUFFIX, "");
   const valid =
@@ -92,4 +94,15 @@ export function readRepoInput(
     isRepoName(repo);
   if (!valid) return { error: `Expected ${host}/<owner>/<repo>` };
   return { host, owner, repo };
+}
+
+function sameRef(a: RepoRef, b: RepoRef): boolean {
+  return a.host === b.host && a.owner === b.owner && a.repo === b.repo;
+}
+
+export function shortForm(ref: RepoRef): string | null {
+  const short = `${ref.owner}/${ref.repo}`;
+  const again = readRepoInput(short, ref.host);
+  if ("error" in again || !sameRef(again, ref)) return null;
+  return short;
 }
