@@ -43,12 +43,10 @@
   --shadow-card: 0 18px 40px -12px rgb(16 74 128 / 0.35);
 
   --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-float: cubic-bezier(0.45, 0, 0.55, 1);
 
   --animate-rise: rise 700ms var(--ease-snappy) both;
   --animate-appear: appear 900ms var(--ease-snappy) both;
   --animate-pop: pop 360ms var(--ease-snappy) both;
-  --animate-drift: drift 48s var(--ease-float) infinite alternate;
 
   @keyframes rise {
     from {
@@ -69,12 +67,6 @@
       transform: scale(0.9);
     }
   }
-
-  @keyframes drift {
-    to {
-      transform: translateX(var(--drift-distance, 24px));
-    }
-  }
 }
 
 @utility bg-sky {
@@ -85,6 +77,14 @@
     var(--color-sky-mid) 17%,
     var(--color-sky-soft) 34%,
     var(--color-sky-light) 68%
+  );
+}
+
+@utility bg-hero-fade {
+  background-image: linear-gradient(
+    to bottom,
+    white calc(2em * 0.748),
+    rgb(255 255 255 / 0.45) calc(2em * 0.935)
   );
 }
 

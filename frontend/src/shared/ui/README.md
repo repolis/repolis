@@ -21,11 +21,13 @@ Do not write raw hex values or pixel shadows in components; add a token.
 | Radii      | `tile` (10 px), `card` (14 px)                           | buttons, cards                                     |
 | Shadows    | `edge`, `sun` and their `-raised` / `-pressed` steps     | the solid "thick paper" edge of buttons            |
 |            | `card`                                                   | floating messages                                  |
-| Easing     | `snappy`, `float`                                        | UI feedback, slow ambient motion                   |
+| Easing     | `snappy`                                                 | UI feedback                                        |
 
 Custom utilities, also in `src/index.css`:
 
 - `bg-sky`: the radial sky gradient.
+- `bg-hero-fade`: the title fill, white that fades out over the lower
+  part of the second line (use with `bg-clip-text text-transparent`).
 - `scene-unit`: sets `--u`, one design pixel of the 1440x900 frame, so
   decorations scale with the screen like the Figma frame does.
 - `stagger-<n>`: delays an entrance animation by `n` steps of 80 ms.
@@ -58,12 +60,10 @@ Every interactive element has all of these:
 
 - Entrances use `animate-rise` (fade and move up) or `animate-appear`
   (fade), 700 to 900 ms on `ease-snappy`, staggered with `stagger-<n>`.
-- Ambient motion (`animate-drift`, the clouds) is slow and alternates, set
-  per element with `--drift-distance` and an inline `animation-duration`.
 - `animate-pop` (fade and scale in) marks a value that just changed, like
   the host chip after a link is shortened.
 - Hover and press feedback is 150 to 200 ms.
-- Entrances and drift animate only `transform` and `opacity`, so they
+- Entrances animate only `transform` and `opacity`, so they
   never trigger layout.
 - All movement is behind `motion-safe:`. With reduced motion the page is
   static, buttons only change their edge shadow and the error shake is

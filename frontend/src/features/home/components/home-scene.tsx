@@ -9,11 +9,6 @@ import island from "../assets/island.webp";
 
 type Anchor = "top-left" | "top-right" | "bottom-left" | "bottom-center";
 
-interface Drift {
-  distance: number;
-  seconds: number;
-}
-
 interface Layer {
   name: string;
   src: string;
@@ -23,7 +18,6 @@ interface Layer {
   y: number;
   width: number;
   height: number;
-  drift?: Drift;
   className?: string;
 }
 
@@ -39,7 +33,6 @@ const LAYERS: Layer[] = [
     y: -91,
     width: 1606,
     height: 182,
-    drift: { distance: 18, seconds: 60 },
   },
   {
     name: "island edge",
@@ -69,7 +62,6 @@ const LAYERS: Layer[] = [
     y: 72,
     width: 432,
     height: 250,
-    drift: { distance: 28, seconds: 52 },
     className: "max-md:translate-y-20",
   },
   {
@@ -80,7 +72,6 @@ const LAYERS: Layer[] = [
     y: 67,
     width: 206,
     height: 144,
-    drift: { distance: -20, seconds: 38 },
     className: "max-lg:hidden",
   },
   {
@@ -91,7 +82,6 @@ const LAYERS: Layer[] = [
     y: 179,
     width: 323,
     height: 202,
-    drift: { distance: -26, seconds: 46 },
   },
 ];
 
@@ -117,14 +107,6 @@ function placement(layer: Layer): CSSProperties {
   }
 }
 
-function driftStyle(drift: Drift | undefined): CSSProperties {
-  if (!drift) return {};
-  return {
-    "--drift-distance": `${drift.distance}px`,
-    animationDuration: `${drift.seconds}s`,
-  } as CSSProperties;
-}
-
 export function HomeScene() {
   return (
     <div
@@ -140,8 +122,8 @@ export function HomeScene() {
           alt=""
           draggable={false}
           decoding="async"
-          style={{ ...placement(layer), ...driftStyle(layer.drift) }}
-          className={`absolute max-w-none select-none ${layer.drift ? "motion-safe:animate-drift" : ""} ${layer.className ?? ""}`}
+          style={placement(layer)}
+          className={`absolute max-w-none select-none ${layer.className ?? ""}`}
         />
       ))}
       <div className="rounded-card absolute inset-3 border-2 border-white/35 md:inset-5" />
