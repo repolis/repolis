@@ -105,6 +105,7 @@ describe("readRepoInput", () => {
     "github.com/a/.git",
     "github.com/a/b.git.git",
     "ftp://github.com/a/b",
+    "//localhost/a/b",
     "https://user@github.com/a/b",
   ])("rejects %s", (input) => {
     expect(readRepoInput(input)).toHaveProperty("error");
@@ -112,12 +113,15 @@ describe("readRepoInput", () => {
 });
 
 describe("hasHost", () => {
-  it.each(["https://", "github.com/a", "git@github.com:a/b", "www.gitlab.com"])(
-    "sees a host in %s",
-    (input) => {
-      expect(hasHost(input)).toBe(true);
-    },
-  );
+  it.each([
+    "https://",
+    "//",
+    "github.com/a",
+    "git@github.com:a/b",
+    "www.gitlab.com",
+  ])("sees a host in %s", (input) => {
+    expect(hasHost(input)).toBe(true);
+  });
 
   it.each(["", "tsoding", "tsoding/nothing", "alice.dev/project"])(
     "sees no host in %s",
