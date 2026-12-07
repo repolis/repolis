@@ -1,11 +1,18 @@
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import {
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+} from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { Button } from "@/shared/ui/button";
-import { GithubIcon } from "@/shared/ui/icons/github-icon";
 import { HammerIcon } from "@/shared/ui/icons/hammer-icon";
 
-import { hostOf, readRepoInput } from "../utils/repo-input";
+import { DEFAULT_HOST, hasHost, readRepoInput } from "../utils/repo-input";
+import { HostChip } from "./host-chip";
 
 interface FormState {
   error: string | null;
@@ -21,11 +28,18 @@ const NUDGE: Keyframe[] = [
   { transform: "translateX(-3px)" },
   { transform: "translateX(0)" },
 ];
-const NUDGE_TIMING: KeyframeAnimationOptions = {
-  duration: 360,
-  easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-};
+const SETTLE: Keyframe[] = [
+  { opacity: 0.2, transform: "translateX(1.5rem)" },
+  { opacity: 1, transform: "translateX(0)" },
+];
+const MOTION_MS = 360;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+function play(element: HTMLElement | null, keyframes: Keyframe[]) {
+  if (!element || window.matchMedia(REDUCED_MOTION).matches) return;
+  const easing = getComputedStyle(element).getPropertyValue("--ease-snappy");
+  element.animate(keyframes, { duration: MOTION_MS, easing: easing.trim() });
+}
 
 function outlineOf(error: string | null): string {
   if (error) return "outline-danger";
@@ -37,12 +51,17 @@ export function RepoForm() {
   const inputId = useId();
   const errorId = useId();
   const card = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
+  const [host, setHost] = useState(DEFAULT_HOST);
   const [dismissedAttempt, setDismissedAttempt] = useState(0);
 
   const [state, submit, pending] = useActionState(
     async (previous: FormState, form: FormData): Promise<FormState> => {
-      const ref = readRepoInput(String(form.get("repo") ?? ""));
+      const ref = readRepoInput(
+        String(form.get("repo") ?? ""),
+        String(form.get("host") ?? DEFAULT_HOST),
+      );
       if ("error" in ref) {
         return { error: ref.error, attempt: previous.attempt + 1 };
       }
@@ -55,11 +74,37 @@ export function RepoForm() {
   const error = state.attempt === dismissedAttempt ? null : state.error;
 
   useEffect(() => {
-    if (state.attempt === 0 || window.matchMedia(REDUCED_MOTION).matches) {
-      return;
-    }
-    card.current?.animate(NUDGE, NUDGE_TIMING);
+    if (state.attempt > 0) play(card.current, NUDGE);
   }, [state.attempt]);
+
+  function edit(next: string) {
+    setValue(next);
+    setDismissedAttempt(state.attempt);
+    if (!next) setHost(DEFAULT_HOST);
+  }
+
+  function shorten(text: string): boolean {
+    const ref = readRepoInput(text, host);
+    if ("error" in ref) return false;
+    const short = `${ref.owner}/${ref.repo}`;
+    setHost(ref.host);
+    edit(short);
+    if (short !== text.trim()) play(field.current, SETTLE);
+    return true;
+  }
+
+  function shortenTypedLink() {
+    if (hasHost(value)) shorten(value);
+  }
+
+  function pasteLink(event: ClipboardEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const replacesAll =
+      input.selectionStart === 0 && input.selectionEnd === input.value.length;
+    if (replacesAll && shorten(event.clipboardData.getData("text"))) {
+      event.preventDefault();
+    }
+  }
 
   return (
     <form
@@ -74,21 +119,16 @@ export function RepoForm() {
         <label htmlFor={inputId} className="sr-only">
           Repository link or owner/name
         </label>
-        <span
-          aria-hidden
-          className="bg-chip font-code text-ink-muted flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2.5 text-sm font-medium sm:text-base"
-        >
-          <GithubIcon className="size-4.5" />
-          {hostOf(value)} /
-        </span>
+        <HostChip host={host} collapsed={hasHost(value)} />
+        <input type="hidden" name="host" value={host} />
         <input
+          ref={field}
           id={inputId}
           name="repo"
           value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setDismissedAttempt(state.attempt);
-          }}
+          onChange={(event) => edit(event.target.value)}
+          onPaste={pasteLink}
+          onBlur={shortenTypedLink}
           placeholder="owner/repository"
           autoComplete="off"
           autoCapitalize="none"

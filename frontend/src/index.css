@@ -47,8 +47,8 @@
 
   --animate-rise: rise 700ms var(--ease-snappy) both;
   --animate-appear: appear 900ms var(--ease-snappy) both;
-  --animate-drift: drift var(--drift-duration, 48s) var(--ease-float) infinite
-    alternate;
+  --animate-pop: pop 360ms var(--ease-snappy) both;
+  --animate-drift: drift 48s var(--ease-float) infinite alternate;
 
   @keyframes rise {
     from {
@@ -60,6 +60,13 @@
   @keyframes appear {
     from {
       opacity: 0;
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
     }
   }
 

@@ -121,7 +121,7 @@ function driftStyle(drift: Drift | undefined): CSSProperties {
   if (!drift) return {};
   return {
     "--drift-distance": `${drift.distance}px`,
-    "--drift-duration": `${drift.seconds}s`,
+    animationDuration: `${drift.seconds}s`,
   } as CSSProperties;
 }
 

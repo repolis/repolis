@@ -59,7 +59,9 @@ Every interactive element has all of these:
 - Entrances use `animate-rise` (fade and move up) or `animate-appear`
   (fade), 700 to 900 ms on `ease-snappy`, staggered with `stagger-<n>`.
 - Ambient motion (`animate-drift`, the clouds) is slow and alternates, set
-  per element with `--drift-distance` and `--drift-duration`.
+  per element with `--drift-distance` and an inline `animation-duration`.
+- `animate-pop` (fade and scale in) marks a value that just changed, like
+  the host chip after a link is shortened.
 - Hover and press feedback is 150 to 200 ms.
 - Entrances and drift animate only `transform` and `opacity`, so they
   never trigger layout.
@@ -67,8 +69,9 @@ Every interactive element has all of these:
   static, buttons only change their edge shadow and the error shake is
   skipped. The loading spinner keeps turning, since it is the loading signal.
 
-No animation library is used: CSS keyframes and, for the one-off shake, the
-Web Animations API.
+No animation library is used: CSS keyframes and, for one-off feedback (the
+error shake, a pasted link settling into `owner/repo`), the Web Animations
+API with the `--ease-snappy` token.
 
 ## Breakpoints
 
