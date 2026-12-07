@@ -4,3 +4,5 @@ export const ALLOWED_HOSTS = [
   "codeberg.org",
   "bitbucket.org",
 ];
+
+export const REPOSITORY_URL = "https://github.com/repolis/repolis";
