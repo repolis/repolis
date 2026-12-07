@@ -41,6 +41,15 @@ function play(element: HTMLElement | null, keyframes: Keyframe[]) {
   element.animate(keyframes, { duration: MOTION_MS, easing: easing.trim() });
 }
 
+function describedBy(
+  hostId: string | null,
+  errorId: string | null,
+): string | undefined {
+  const ids = [hostId, errorId].filter(Boolean);
+  if (ids.length === 0) return undefined;
+  return ids.join(" ");
+}
+
 function outlineOf(error: string | null): string {
   if (error) return "outline-danger";
   return "outline-transparent focus-within:outline-sun";
@@ -50,6 +59,7 @@ export function RepoForm() {
   const navigate = useNavigate();
   const inputId = useId();
   const errorId = useId();
+  const hostId = useId();
   const card = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
@@ -72,6 +82,7 @@ export function RepoForm() {
   );
 
   const error = state.attempt === dismissedAttempt ? null : state.error;
+  const typedHost = hasHost(value);
 
   useEffect(() => {
     if (state.attempt > 0) play(card.current, NUDGE);
@@ -119,7 +130,7 @@ export function RepoForm() {
         <label htmlFor={inputId} className="sr-only">
           Repository link or owner/name
         </label>
-        <HostChip host={host} collapsed={hasHost(value)} />
+        <HostChip id={hostId} host={host} collapsed={typedHost} />
         <input type="hidden" name="host" value={host} />
         <input
           ref={field}
@@ -136,7 +147,10 @@ export function RepoForm() {
           inputMode="url"
           enterKeyHint="go"
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
+          aria-describedby={describedBy(
+            typedHost ? null : hostId,
+            error ? errorId : null,
+          )}
           className="font-code text-ink caret-sun-edge placeholder:text-ink-faint min-w-0 flex-1 bg-transparent py-2 text-base outline-none sm:text-lg"
         />
         <Button

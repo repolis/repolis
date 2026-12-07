@@ -11,10 +11,12 @@ interface Link {
   path: string[];
 }
 
-export const DEFAULT_HOST = "github.com";
+const GITHUB = "github.com";
+export const DEFAULT_HOST = GITHUB;
 
 const NESTED_HOST = "gitlab.com";
 const PAGE_MARKER = "-";
+const PARENT = "..";
 const SCHEME = /^https?:\/\//i;
 const SSH = /^git@([^:/]+):/i;
 const WWW = /^www\./;
@@ -22,18 +24,22 @@ const QUERY = /[?#].*$/;
 const GIT_SUFFIX = /\.git$/i;
 const NAME = /^[\w.-]+$/;
 
+function hostName(segment: string): string {
+  return segment.toLowerCase().replace(WWW, "");
+}
+
 function splitLink(value: string): Link {
+  const explicit = SCHEME.test(value) || SSH.test(value);
   const plain = value
     .replace(SSH, "$1/")
     .replace(SCHEME, "")
     .replace(QUERY, "");
   const segments = plain.split("/").filter(Boolean);
-  const first = segments[0] ?? "";
-  if (!first.includes(".")) return { host: null, path: segments };
-  return {
-    host: first.toLowerCase().replace(WWW, ""),
-    path: segments.slice(1),
-  };
+  const host = hostName(segments[0] ?? "");
+  if (explicit || ALLOWED_HOSTS.includes(host)) {
+    return { host, path: segments.slice(1) };
+  }
+  return { host: null, path: segments };
 }
 
 function projectPath(host: string, path: string[]): string[] {
@@ -44,12 +50,23 @@ function projectPath(host: string, path: string[]): string[] {
 }
 
 function isName(segment: string): boolean {
-  return NAME.test(segment) && !segment.includes("..") && segment !== ".";
+  return NAME.test(segment) && !segment.includes(PARENT) && segment !== ".";
+}
+
+function isRepoName(segment: string): boolean {
+  return isName(segment) && !GIT_SUFFIX.test(segment);
+}
+
+function looksLikeOtherHost(host: string, owner: string): boolean {
+  return host === GITHUB && owner.includes(".");
+}
+
+function unsupportedHost(): { error: string } {
+  return { error: `Supported hosts: ${ALLOWED_HOSTS.join(", ")}` };
 }
 
 export function hasHost(raw: string): boolean {
-  const value = raw.trim();
-  return SCHEME.test(value) || splitLink(value).host !== null;
+  return splitLink(raw.trim()).host !== null;
 }
 
 export function readRepoInput(
@@ -61,15 +78,18 @@ export function readRepoInput(
 
   const link = splitLink(value);
   const host = link.host ?? fallbackHost;
-  if (!ALLOWED_HOSTS.includes(host)) {
-    return { error: `Supported hosts: ${ALLOWED_HOSTS.join(", ")}` };
-  }
+  if (!ALLOWED_HOSTS.includes(host)) return unsupportedHost();
 
   const project = projectPath(host, link.path);
   const [owner = "", name = ""] = project;
+  if (looksLikeOtherHost(host, owner)) return unsupportedHost();
+
   const repo = name.replace(GIT_SUFFIX, "");
-  if (project.length !== 2 || !isName(owner) || !isName(repo)) {
-    return { error: `Expected ${host}/<owner>/<repo>` };
-  }
+  const valid =
+    project.length === 2 &&
+    !link.path.includes(PARENT) &&
+    isName(owner) &&
+    isRepoName(repo);
+  if (!valid) return { error: `Expected ${host}/<owner>/<repo>` };
   return { host, owner, repo };
 }
