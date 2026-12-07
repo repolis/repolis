@@ -63,8 +63,9 @@ Every interactive element has all of these:
 - Hover and press feedback is 150 to 200 ms.
 - Entrances and drift animate only `transform` and `opacity`, so they
   never trigger layout.
-- Everything is behind `motion-safe:`; with reduced motion the page is
-  static and the error shake is skipped.
+- All movement is behind `motion-safe:`. With reduced motion the page is
+  static, buttons only change their edge shadow and the error shake is
+  skipped. The loading spinner keeps turning, since it is the loading signal.
 
 No animation library is used: CSS keyframes and, for the one-off shake, the
 Web Animations API.

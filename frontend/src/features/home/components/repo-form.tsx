@@ -8,12 +8,11 @@ import { HammerIcon } from "@/shared/ui/icons/hammer-icon";
 import { hostOf, readRepoInput } from "../utils/repo-input";
 
 interface FormState {
-  value: string;
   error: string | null;
   attempt: number;
 }
 
-const INITIAL_STATE: FormState = { value: "", error: null, attempt: 0 };
+const INITIAL_STATE: FormState = { error: null, attempt: 0 };
 
 const NUDGE: Keyframe[] = [
   { transform: "translateX(0)" },
@@ -39,25 +38,21 @@ export function RepoForm() {
   const errorId = useId();
   const card = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState("");
+  const [dismissedAttempt, setDismissedAttempt] = useState(0);
 
   const [state, submit, pending] = useActionState(
     async (previous: FormState, form: FormData): Promise<FormState> => {
-      const typed = String(form.get("repo") ?? "");
-      const ref = readRepoInput(typed);
+      const ref = readRepoInput(String(form.get("repo") ?? ""));
       if ("error" in ref) {
-        return {
-          value: typed,
-          error: ref.error,
-          attempt: previous.attempt + 1,
-        };
+        return { error: ref.error, attempt: previous.attempt + 1 };
       }
       await navigate({ to: "/city/$host/$owner/$repo", params: ref });
-      return { ...previous, value: typed, error: null };
+      return { ...previous, error: null };
     },
     INITIAL_STATE,
   );
 
-  const error = state.error && state.value === value ? state.error : null;
+  const error = state.attempt === dismissedAttempt ? null : state.error;
 
   useEffect(() => {
     if (state.attempt === 0 || window.matchMedia(REDUCED_MOTION).matches) {
@@ -90,7 +85,10 @@ export function RepoForm() {
           id={inputId}
           name="repo"
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setDismissedAttempt(state.attempt);
+          }}
           placeholder="owner/repository"
           autoComplete="off"
           autoCapitalize="none"
@@ -105,7 +103,7 @@ export function RepoForm() {
           type="submit"
           loading={pending}
           icon={
-            <HammerIcon className="ease-snappy size-5 transition-transform duration-200 group-hover:-rotate-12 group-active:rotate-6" />
+            <HammerIcon className="ease-snappy size-5 transition-transform duration-200 motion-safe:group-hover:-rotate-12 motion-safe:group-active:rotate-6" />
           }
           className="max-sm:basis-full"
         >

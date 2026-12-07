@@ -24,7 +24,7 @@ export default function HomePage() {
           target="_blank"
           rel="noreferrer"
           icon={
-            <GithubIcon className="ease-snappy size-5 transition-transform duration-200 group-hover:-rotate-8" />
+            <GithubIcon className="ease-snappy size-5 transition-transform duration-200 motion-safe:group-hover:-rotate-8" />
           }
           className="motion-safe:animate-rise stagger-3"
         >
