@@ -172,7 +172,6 @@ export function RepoForm() {
       </div>
       {error && (
         <p
-          key={state.attempt}
           id={errorId}
           role="alert"
           className="motion-safe:animate-rise absolute inset-x-0 top-full mt-3 text-center"
