@@ -84,6 +84,23 @@ and 500. All four are under the SIL Open Font License. A new font or
 weight needs its file here, an `@font-face`, and a preload only if it is
 visible on load.
 
+## Images
+
+Raster images are webp, built from the full-size exports in
+`frontend/art/<feature>/` by `scripts/images.sh` (needs `cwebp`,
+`brew install webp`):
+
+1. Export from Figma at 2x the frame size into `frontend/art/<feature>/`.
+2. Add an `encode` line to `scripts/images.sh`. Crop to the part that is
+   ever on screen (`-crop x y w h`) and size it for the largest screen it
+   must look sharp on (`-resize w 0`).
+3. Run `npm run images`, import the result from the feature's `assets/`,
+   and commit both the export and the webp.
+
+`art/` is never shipped; only what a component imports reaches the build.
+The four clouds were exported straight to webp before this script and have
+no source in `art/`.
+
 ## Breakpoints
 
 Tailwind defaults. The layout is fluid between them; the steps are:
