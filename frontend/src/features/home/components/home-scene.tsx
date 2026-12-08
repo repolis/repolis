@@ -4,15 +4,14 @@ import cloudBank from "../assets/cloud-bank.webp";
 import cloudLarge from "../assets/cloud-large.webp";
 import cloudMedium from "../assets/cloud-medium.webp";
 import cloudSmall from "../assets/cloud-small.webp";
-import islandSmall from "../assets/island-1440.webp";
-import island from "../assets/island.webp";
+import islandCorner from "../assets/island-corner.webp";
+import islandEdge from "../assets/island-edge.webp";
 
 type Anchor = "top-left" | "top-right" | "bottom-left" | "bottom-center";
 
 interface Layer {
   name: string;
   src: string;
-  srcSet?: string;
   anchor: Anchor;
   x: number;
   y: number;
@@ -20,9 +19,6 @@ interface Layer {
   height: number;
   className?: string;
 }
-
-const ISLAND_SRCSET = `${islandSmall} 1440w, ${island} 2880w`;
-const ISLAND_SIZES = "(max-width: 767px) 255vw, 152vw";
 
 const LAYERS: Layer[] = [
   {
@@ -34,25 +30,25 @@ const LAYERS: Layer[] = [
     width: 1606,
     height: 182,
   },
+  // Crops from scripts/images.sh: the fractions keep the scale the whole
+  // island was drawn at and put each cut edge just off screen.
   {
     name: "island edge",
-    src: island,
-    srcSet: ISLAND_SRCSET,
+    src: islandEdge,
     anchor: "top-right",
-    x: -1430,
-    y: -840,
-    width: 2190,
-    height: 1368,
+    x: -3.46,
+    y: -3.24,
+    width: 763.46,
+    height: 531.24,
   },
   {
     name: "city corner",
-    src: island,
-    srcSet: ISLAND_SRCSET,
+    src: islandCorner,
     anchor: "bottom-left",
-    x: -961,
-    y: -657,
-    width: 1883,
-    height: 1176,
+    x: -3.15,
+    y: -3.01,
+    width: 925.15,
+    height: 522.01,
   },
   {
     name: "large cloud",
@@ -117,8 +113,6 @@ export function HomeScene() {
         <img
           key={layer.name}
           src={layer.src}
-          srcSet={layer.srcSet}
-          sizes={layer.srcSet ? ISLAND_SIZES : undefined}
           alt=""
           draggable={false}
           decoding="async"

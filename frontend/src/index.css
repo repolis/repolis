@@ -1,5 +1,33 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Titan One";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./shared/ui/fonts/titan-one.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Roboto Condensed";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./shared/ui/fonts/roboto-condensed-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Rubik";
+  font-weight: 500;
+  font-display: swap;
+  src: url("./shared/ui/fonts/rubik-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./shared/ui/fonts/jetbrains-mono.woff2") format("woff2");
+}
+
 @theme {
   --font-display: "Titan One", "Rubik", ui-rounded, sans-serif;
   --font-label: "Roboto Condensed", "Arial Narrow", sans-serif;
@@ -44,9 +72,11 @@
 
   --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
 
-  --animate-rise: rise 700ms var(--ease-snappy) both;
-  --animate-appear: appear 900ms var(--ease-snappy) both;
-  --animate-pop: pop 360ms var(--ease-snappy) both;
+  /* backwards, not both: a forwards fill keeps every finished entrance on its
+     own GPU layer. */
+  --animate-rise: rise 700ms var(--ease-snappy) backwards;
+  --animate-appear: appear 900ms var(--ease-snappy) backwards;
+  --animate-pop: pop 360ms var(--ease-snappy) backwards;
 
   @keyframes rise {
     from {

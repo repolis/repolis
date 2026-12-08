@@ -65,6 +65,9 @@ Every interactive element has all of these:
 - Hover and press feedback is 150 to 200 ms.
 - Entrances animate only `transform` and `opacity`, so they
   never trigger layout.
+- Keyframes define only `from` and fill `backwards`. A `both` fill keeps a
+  finished entrance on its own GPU layer for the life of the page (the home
+  page held 11 layers instead of 1).
 - All movement is behind `motion-safe:`. With reduced motion the page is
   static, buttons only change their edge shadow and the error shake is
   skipped. The loading spinner keeps turning, since it is the loading signal.
@@ -72,6 +75,34 @@ Every interactive element has all of these:
 No animation library is used: CSS keyframes and, for one-off feedback (the
 error shake, a pasted link settling into `owner/repo`), the Web Animations
 API with the `--ease-snappy` token.
+
+## Fonts
+
+The fonts ship with the site in `fonts/`: the Latin subset Google Fonts
+serves, declared in `src/index.css`. The three above the fold (Titan One,
+Roboto Condensed, JetBrains Mono) are preloaded in `index.html`, so the
+first paint already uses them; Rubik only shows in error messages and
+loads when needed. JetBrains Mono is one variable file for weights 400
+and 500. All four are under the SIL Open Font License. A new font or
+weight needs its file here, an `@font-face`, and a preload only if it is
+visible on load.
+
+## Images
+
+Raster images are webp, built from the full-size exports in
+`frontend/art/<feature>/` by `scripts/images.sh` (needs `cwebp`,
+`brew install webp`):
+
+1. Export from Figma at 2x the frame size into `frontend/art/<feature>/`.
+2. Add an `encode` line to `scripts/images.sh`. Crop to the part that is
+   ever on screen (`-crop x y w h`) and size it for the largest screen it
+   must look sharp on (`-resize w 0`).
+3. Run `npm run images`, import the result from the feature's `assets/`,
+   and commit both the export and the webp.
+
+`art/` is never shipped; only what a component imports reaches the build.
+The four clouds were exported straight to webp before this script and have
+no source in `art/`.
 
 ## Breakpoints
 
