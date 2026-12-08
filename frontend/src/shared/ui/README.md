@@ -65,6 +65,9 @@ Every interactive element has all of these:
 - Hover and press feedback is 150 to 200 ms.
 - Entrances animate only `transform` and `opacity`, so they
   never trigger layout.
+- Keyframes define only `from` and fill `backwards`. A `both` fill keeps a
+  finished entrance on its own GPU layer for the life of the page (the home
+  page held 11 layers instead of 1).
 - All movement is behind `motion-safe:`. With reduced motion the page is
   static, buttons only change their edge shadow and the error shake is
   skipped. The loading spinner keeps turning, since it is the loading signal.
