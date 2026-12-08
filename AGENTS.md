@@ -156,6 +156,10 @@ Rules:
   `tests/fixtures.ts`. A new `utils` module comes with its test file.
 - File names are kebab-case. Named exports, except where the router needs a
   default (`render-page.tsx`).
+- **Images and fonts** follow `src/shared/ui/README.md`: webp images are
+  built from `frontend/art/` by `npm run images`, never hand-exported into
+  `assets/`; fonts are self-hosted in `src/shared/ui/fonts/`. Do not link
+  Google Fonts or other font CDNs.
 - Imports use `@/` for `src/` (`@/shared/constants`, `@/wasm/engine`);
   Prettier sorts them. Relative imports inside a feature are fine.
 
