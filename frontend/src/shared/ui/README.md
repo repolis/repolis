@@ -73,6 +73,17 @@ No animation library is used: CSS keyframes and, for one-off feedback (the
 error shake, a pasted link settling into `owner/repo`), the Web Animations
 API with the `--ease-snappy` token.
 
+## Fonts
+
+The fonts ship with the site in `fonts/`: the Latin subset Google Fonts
+serves, declared in `src/index.css`. The three above the fold (Titan One,
+Roboto Condensed, JetBrains Mono) are preloaded in `index.html`, so the
+first paint already uses them; Rubik only shows in error messages and
+loads when needed. JetBrains Mono is one variable file for weights 400
+and 500. All four are under the SIL Open Font License. A new font or
+weight needs its file here, an `@font-face`, and a preload only if it is
+visible on load.
+
 ## Breakpoints
 
 Tailwind defaults. The layout is fluid between them; the steps are:
