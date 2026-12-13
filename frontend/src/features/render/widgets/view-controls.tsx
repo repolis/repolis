@@ -15,18 +15,21 @@ function activeCount(f: FilterState): number {
   ).length;
 }
 
+// One at a time: both stacked under the controls run off the screen.
+export type SidePanel = "table" | "files";
+
 interface Props {
   summary: CitySummary | null;
   mode: string;
   filter: FilterState;
   links: boolean;
   kinds: LinkKinds;
-  table: boolean;
+  panel: SidePanel | null;
   onMode: (m: string) => void;
   onFilter: (f: FilterState) => void;
   onLinks: (on: boolean) => void;
   onKinds: (kinds: LinkKinds) => void;
-  onTable: (on: boolean) => void;
+  onPanel: (panel: SidePanel | null) => void;
   children?: ReactNode;
 }
 
@@ -36,12 +39,12 @@ export function ViewControls({
   filter,
   links,
   kinds,
-  table,
+  panel,
   onMode,
   onFilter,
   onLinks,
   onKinds,
-  onTable,
+  onPanel,
   children,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -52,10 +55,11 @@ export function ViewControls({
     onFilter({ ...filter, ...patch });
   const toggle = (k: keyof FilterState) =>
     set({ [k]: !filter[k] } as Partial<FilterState>);
+  const togglePanel = (p: SidePanel) => onPanel(panel === p ? null : p);
 
   return (
-    <div className="absolute top-14 left-4 z-40 w-[26rem] text-xs">
-      <div className="flex items-center gap-2 rounded border border-gray-700 bg-gray-900/95 px-2 py-1.5">
+    <div className="absolute top-14 left-4 z-40 flex max-h-[calc(100vh-6.5rem)] w-[26rem] flex-col text-xs">
+      <div className="flex shrink-0 items-center gap-2 rounded border border-gray-700 bg-gray-900/95 px-2 py-1.5">
         <span className="text-gray-500">Colour</span>
         <select
           value={mode}
@@ -102,11 +106,20 @@ export function ViewControls({
             />
           </>
         )}
-        <ToggleChip on={table} label="Table" onClick={() => onTable(!table)} />
+        <ToggleChip
+          on={panel === "files"}
+          label="Files"
+          onClick={() => togglePanel("files")}
+        />
+        <ToggleChip
+          on={panel === "table"}
+          label="Table"
+          onClick={() => togglePanel("table")}
+        />
       </div>
 
       {open && (
-        <div className="mt-1 flex flex-col gap-2 rounded border border-gray-700 bg-gray-900/95 p-2.5">
+        <div className="mt-1 flex shrink-0 flex-col gap-2 rounded border border-gray-700 bg-gray-900/95 p-2.5">
           <div className="flex flex-wrap items-center gap-1">
             <span className="w-16 text-gray-500">Shape</span>
             <ToggleChip

@@ -40,13 +40,26 @@ export function scalesFor(buildings: BuildingInfo[]): Scales {
   };
 }
 
+type Level = (b: BuildingInfo, s: Scales) => number | null;
+
 export interface ColorMode {
   id: string;
   label: string;
   help?: string;
   ends?: [string, string];
   swatches?: (s: CitySummary) => [label: string, color: string][];
+  level?: Level;
   color: (b: BuildingInfo, s: Scales) => Rgb;
+}
+
+function levelColor(level: number | null): Rgb {
+  return level === null ? GREY : ramp(level);
+}
+
+function rampMode(
+  mode: Omit<ColorMode, "level" | "color"> & { level: Level },
+): ColorMode {
+  return { ...mode, color: (b, s) => levelColor(mode.level(b, s)) };
 }
 
 export const COLOR_MODES: ColorMode[] = [
@@ -61,42 +74,42 @@ export const COLOR_MODES: ColorMode[] = [
     // Only here does age fade: in a numeric mode it would corrupt the ramp.
     color: (b) => applyAge(TYPOLOGY_RGB[b.typology] ?? GREY, b.age_days),
   },
-  {
+  rampMode({
     id: "complexity",
     label: "Complexity",
     help: "Colour = worst cyclomatic complexity in the building. Pale is simple, red is branchy.",
     ends: ["simple", "branchy"],
-    color: (b, s) => ramp(b.max_complexity / Math.max(s.complexity, 1)),
-  },
-  {
+    level: (b, s) => b.max_complexity / Math.max(s.complexity, 1),
+  }),
+  rampMode({
     id: "age",
     label: "Recency",
     help: "Colour = recency. Red was edited recently, pale has not changed in a long time.",
     ends: ["long untouched", "edited recently"],
     // Recent is hot, old is pale: the same direction as every other mode.
-    color: (b) => ramp(1 - clamp01(b.age_days / RECENCY_HORIZON_DAYS)),
-  },
-  {
+    level: (b) => 1 - clamp01(b.age_days / RECENCY_HORIZON_DAYS),
+  }),
+  rampMode({
     id: "churn",
     label: "Churn",
     help: "Colour = commit churn percentile. Red is edited constantly.",
     ends: ["rarely edited", "edited constantly"],
-    color: (b) => ramp(b.churn_rank),
-  },
-  {
+    level: (b) => b.churn_rank,
+  }),
+  rampMode({
     id: "fanin",
     label: "Depended on",
     help: "Colour = how many other buildings depend on this one. Red is depended on heavily.",
     ends: ["depended on by nothing", "depended on heavily"],
-    color: (b, s) => ramp(b.fan_in / Math.max(s.fanIn, 1)),
-  },
-  {
+    level: (b, s) => b.fan_in / Math.max(s.fanIn, 1),
+  }),
+  rampMode({
     id: "instability",
     label: "Instability",
     help: "Colour = Martin's instability. Pale is depended upon, red depends on others.",
     ends: ["depended upon", "depends on others"],
-    color: (b) => ramp(b.instability),
-  },
+    level: (b) => b.instability,
+  }),
   {
     id: "language",
     label: "Language",
@@ -119,14 +132,14 @@ export const COLOR_MODES: ColorMode[] = [
       ]),
     color: (b) => (b.smell ? SMELL_RGB[b.smell] : NO_SMELL),
   },
-  {
+  rampMode({
     id: "born",
     label: "Birth",
     help: "Colour = when the file first appeared. Pale is original code, red was added recently, grey has no git history.",
     ends: ["original", "added recently"],
-    color: (b, s) =>
-      b.commit_churn === 0 ? GREY : ramp(b.born_day / Math.max(s.born, 1)),
-  },
+    level: (b, s) =>
+      b.commit_churn === 0 ? null : b.born_day / Math.max(s.born, 1),
+  }),
 ];
 
 export const colorMode = (id: string) =>

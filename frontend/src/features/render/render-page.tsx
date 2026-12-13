@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 
 import {
   focus_building,
+  frame_buildings,
   load_city_data,
   reset_camera,
   set_appearance,
@@ -20,12 +21,13 @@ import { useUrlSync } from "./hooks/use-url-sync";
 import type {
   BuildingInfo,
   CitySummary,
+  FilterState,
   HoverInfo,
   LinkKinds,
   PathInfo,
   SelectPayload,
 } from "./types";
-import { computeAppearance } from "./utils/appearance";
+import { computeAppearance, type Group } from "./utils/appearance";
 import {
   buildCity,
   hoverInfo,
@@ -36,29 +38,77 @@ import {
   type City,
   type RawCity,
 } from "./utils/city";
+import { colorMode } from "./utils/color-modes";
+import { css, ramp } from "./utils/colors";
+import { buildFileTree, buildingsUnder, folderPaths } from "./utils/file-tree";
 import { isVisible } from "./utils/filter";
 import { closedLoop, shortestPath } from "./utils/graph";
 import { startingFrom } from "./utils/links";
 import { pinnedPath, splitCommit } from "./utils/permalink";
+import { scopeSummary } from "./utils/scope";
+import { hottestLevel } from "./utils/tree-counts";
 import { decodeView } from "./utils/url-state";
 import { CycleList } from "./widgets/cycle-list";
 import { DistrictLabels } from "./widgets/district-labels";
+import { FileTreePanel } from "./widgets/file-tree/file-tree-panel";
 import { InspectorPanel } from "./widgets/inspector/inspector-panel";
 import { Legend } from "./widgets/legend";
 import { Timeline } from "./widgets/timeline";
 import { TopTable } from "./widgets/top-table";
-import { ViewControls } from "./widgets/view-controls";
+import { ViewControls, type SidePanel } from "./widgets/view-controls";
+
+const NONE = new Set<string>();
+
+function focusIn(city: City | null, id: string) {
+  const at = city?.indexOf.get(id);
+  if (at !== undefined) focus_building(at);
+}
+
+function frameIn(city: City | null, ids: string[]) {
+  if (!city) return;
+  const indices = ids.flatMap((id) => city.indexOf.get(id) ?? []);
+  if (indices.length > 0) frame_buildings(new Uint32Array(indices));
+}
+
+// Fly to what can be seen; a folder hidden entirely by the filter still
+// gets framed rather than ignored.
+function framedIds(
+  buildings: BuildingInfo[],
+  filter: FilterState,
+  day: number | null,
+): string[] {
+  const shown = buildings.filter((b) => isVisible(b, filter, day));
+  return (shown.length > 0 ? shown : buildings).map((b) => b.id);
+}
+
+function visibleIds(
+  buildings: BuildingInfo[],
+  filter: FilterState,
+  day: number | null,
+): Set<string> {
+  return new Set(
+    buildings.filter((b) => isVisible(b, filter, day)).map((b) => b.id),
+  );
+}
 
 const NOTHING: SelectPayload = { type: "None" };
 const ALL_KINDS: LinkKinds = { calls: true, types: true };
 
-function bundleGroup(selection: SelectPayload) {
+function bundleGroup(selection: SelectPayload): Group | null {
   if (selection.type !== "Bundle") return null;
   const links = selection.data.links;
   return {
     members: new Set(links.flatMap((l) => [l.a.id, l.b.id])),
     arcs: links.map((l) => ({ from: l.a.id, to: l.b.id })),
   };
+}
+
+function highlightGroup(
+  selection: SelectPayload,
+  preview: string[] | null,
+): Group | null {
+  if (preview) return { members: new Set(preview), arcs: [] };
+  return bundleGroup(selection);
 }
 
 function linkEnds(selection: SelectPayload): string[] {
@@ -107,12 +157,17 @@ export default function RenderPage() {
   const [timelineDay, setTimelineDay] = useState(initial.timeline);
   const [links, setLinks] = useState(false);
   const [kinds, setKinds] = useState(ALL_KINDS);
-  const [table, setTable] = useState(false);
+  const [panel, setPanel] = useState<SidePanel | null>(
+    initial.scope ? "files" : null,
+  );
+  const [scope, setScope] = useState(initial.scope);
+  const [preview, setPreview] = useState<string[] | null>(null);
   const [cycle, setCycle] = useState<Cycle | null>(null);
 
   const [summary, setSummary] = useState<CitySummary | null>(null);
   const [buildings, setBuildings] = useState<BuildingInfo[]>([]);
   const [hover, setHover] = useState<HoverInfo | null>(null);
+  const [hovered, setHovered] = useState<BuildingInfo | null>(null);
   const [selection, setSelection] = useState<SelectPayload>(NOTHING);
   const [anchor, setAnchor] = useState<{ id: string; name: string } | null>(
     null,
@@ -121,10 +176,6 @@ export default function RenderPage() {
 
   const city = useRef<City | null>(null);
   const restored = useRef(false);
-  const focus = (id: string) => {
-    const at = city.current?.indexOf.get(id);
-    if (at !== undefined) focus_building(at);
-  };
 
   const loader = useCityLoader(repoUrl, pinned, (raw: RawCity) => {
     city.current = buildCity(raw);
@@ -140,7 +191,11 @@ export default function RenderPage() {
   }, [host, owner, repo, loader.commit]);
 
   useEngineEvents({
-    hover: (t) => setHover(city.current && hoverInfo(city.current, t)),
+    hover: (t) => {
+      setHover(city.current && hoverInfo(city.current, t));
+      const building = t?.type === "Building" && city.current?.list[t.index];
+      setHovered(building || null);
+    },
     select: (t) => {
       setSelection(city.current ? toSelection(city.current, t) : NOTHING);
       setPath(null);
@@ -151,18 +206,42 @@ export default function RenderPage() {
       setBuildings(city.current.list);
       setAnchor(null);
       setPath(null);
+      const inScope = scope ? buildingsUnder(city.current.list, scope) : [];
+      if (inScope.length === 0) setScope(null);
 
       if (!restored.current) {
         restored.current = true;
-        if (initial.selected) focus(initial.selected);
+        if (initial.selected) focusIn(city.current, initial.selected);
+        else if (inScope.length > 0 && !initial.camera)
+          frameIn(city.current, framedIds(inScope, filter, timelineDay));
         if (initial.camera) set_camera_state(initial.camera);
       }
     },
   });
 
   const selectedId = selection.type === "Building" ? selection.data.id : null;
-  useUrlSync(summary !== null, mode, filter, selectedId, timelineDay);
+  useUrlSync(summary !== null, mode, filter, selectedId, timelineDay, scope);
   const focused = filter.only_cycles ? cycle : null;
+
+  const fileTree = useMemo(() => buildFileTree(buildings), [buildings]);
+  const folders = useMemo(() => folderPaths(buildings), [buildings]);
+  const scoped = useMemo(
+    () => (scope ? buildingsUnder(buildings, scope) : []),
+    [buildings, scope],
+  );
+  const scopeSet = useMemo(
+    () => (scoped.length > 0 ? new Set(scoped.map((b) => b.id)) : null),
+    [scoped],
+  );
+  const scopeInfo = useMemo(
+    () => (scoped.length > 0 ? scopeSummary(scoped) : null),
+    [scoped],
+  );
+  const visible = useMemo(
+    () =>
+      panel === "files" ? visibleIds(buildings, filter, timelineDay) : NONE,
+    [panel, buildings, filter, timelineDay],
+  );
 
   useEffect(() => {
     if (!summary || !city.current) return;
@@ -171,8 +250,11 @@ export default function RenderPage() {
       filter,
       timeline: timelineDay,
       selectedId,
-      path: highlightedPath(path, focused, selection),
-      group: bundleGroup(selection),
+      // A tree hover answers "where is this?", so it overrides any path or
+      // selection while it lasts.
+      path: preview ? [] : highlightedPath(path, focused, selection),
+      group: highlightGroup(selection, preview),
+      scope: scopeSet,
     });
     set_appearance(a.colors, a.states, a.grounds, a.links);
   }, [
@@ -184,6 +266,8 @@ export default function RenderPage() {
     path,
     focused,
     selection,
+    preview,
+    scopeSet,
   ]);
 
   function showKinds(next: LinkKinds) {
@@ -204,10 +288,34 @@ export default function RenderPage() {
     setSelection({ type: "Link", data: startingFrom(link, fromId) });
   }
 
-  function pick(nameOrId: string) {
+  const pick = useCallback((nameOrId: string) => {
     const id = city.current && resolveSymbol(city.current, nameOrId);
-    if (id) focus(id);
-  }
+    if (id) focusIn(city.current, id);
+  }, []);
+
+  const pickInTree = useCallback(
+    (id: string) => {
+      setPreview(null);
+      pick(id);
+    },
+    [pick],
+  );
+
+  const colorOf = useCallback(
+    (b: BuildingInfo) =>
+      city.current ? css(colorMode(mode).color(b, city.current.scales)) : "",
+    [mode],
+  );
+
+  const folderColor = useCallback(
+    (list: BuildingInfo[]) => {
+      const { level } = colorMode(mode);
+      if (!level || !city.current) return null;
+      const hottest = hottestLevel(list, level, city.current.scales);
+      return hottest === null ? null : css(ramp(hottest));
+    },
+    [mode],
+  );
 
   function tracePathTo(to: string) {
     if (!city.current || !anchor) return;
@@ -231,6 +339,31 @@ export default function RenderPage() {
     setPath(null);
   }
 
+  // Read at click time, so pinScope stays one function across timeline steps
+  // and the memoised tree rows are not all re-rendered on every frame.
+  const framing = useRef({ buildings, filter, timelineDay });
+  useEffect(() => {
+    framing.current = { buildings, filter, timelineDay };
+  });
+
+  const pinScope = useCallback((next: string | null) => {
+    setScope(next);
+    if (!next) return;
+    setSelection(NOTHING);
+    setPath(null);
+    setAnchor(null);
+    setCycle(null);
+    const { buildings, filter, timelineDay } = framing.current;
+    const inside = buildingsUnder(buildings, next);
+    frameIn(city.current, framedIds(inside, filter, timelineDay));
+  }, []);
+
+  function openFolder(next: string) {
+    setPanel("files");
+    pinScope(next);
+  }
+
+  // The focused folder is a view filter, like the filters, so reset keeps it.
   function reset() {
     reset_camera();
     setSelection(NOTHING);
@@ -267,8 +400,10 @@ export default function RenderPage() {
           </div>
           <SearchBar
             summary={summary}
+            folders={folders}
             busy={loader.busy}
             onPick={pick}
+            onFolder={openFolder}
             onReset={reset}
             onRegenerate={(level) => {
               setSelection(NOTHING);
@@ -285,14 +420,33 @@ export default function RenderPage() {
             onLinks={showLinks}
             kinds={kinds}
             onKinds={showKinds}
-            table={table}
-            onTable={setTable}
+            panel={panel}
+            onPanel={(next) => {
+              setPanel(next);
+              setPreview(null);
+            }}
           >
-            {table && (
+            {panel === "files" && (
+              <FileTreePanel
+                root={fileTree}
+                visible={visible}
+                selected={selection.type === "Building" ? selection.data : null}
+                hovered={hovered}
+                scope={scopeSet && scope}
+                scopeSummary={scopeInfo}
+                colorOf={colorOf}
+                folderColor={folderColor}
+                onPick={pickInTree}
+                onScope={pinScope}
+                onPreview={setPreview}
+              />
+            )}
+            {panel === "table" && (
               <TopTable
-                buildings={buildings.filter((b) =>
-                  isVisible(b, filter, timelineDay),
+                buildings={(scoped.length > 0 ? scoped : buildings).filter(
+                  (b) => isVisible(b, filter, timelineDay),
                 )}
+                scope={scopeSet && scope}
                 onPick={pick}
               />
             )}
@@ -325,6 +479,7 @@ export default function RenderPage() {
             onLink={openLink}
             onAnchor={pinAnchor}
             onPath={tracePathTo}
+            onFolder={openFolder}
             anchorId={anchor?.id ?? null}
           />
           <PathBanner
