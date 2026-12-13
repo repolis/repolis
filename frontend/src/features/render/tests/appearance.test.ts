@@ -30,6 +30,7 @@ describe("cycle filter", () => {
       selectedId: null,
       path: [],
       group: null,
+      scope: null,
     });
     expect([...links]).toEqual([0, 1]);
   });
@@ -53,6 +54,7 @@ describe("selected bundle", () => {
       selectedId: null,
       path: [],
       group: { members: new Set(["a", "c"]), arcs: [{ from: "a", to: "c" }] },
+      scope: null,
     });
     expect([...states]).toEqual([2, 1, 2]);
     expect([...links]).toEqual([0, 2]);

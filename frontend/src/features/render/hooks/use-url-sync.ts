@@ -11,6 +11,7 @@ export function useUrlSync(
   filter: FilterState,
   selected: string | null,
   timeline: number | null,
+  scope: string | null,
 ) {
   useEffect(() => {
     if (!active) return;
@@ -18,12 +19,12 @@ export function useUrlSync(
       const base = window.location.pathname + window.location.search;
       const camera = camera_state() || null;
       const next =
-        base + encodeView({ mode, filter, selected, timeline, camera });
+        base + encodeView({ mode, filter, selected, timeline, camera, scope });
       if (next !== base + window.location.hash)
         window.history.replaceState(null, "", next);
     };
     write();
     const id = window.setInterval(write, 700);
     return () => window.clearInterval(id);
-  }, [active, mode, filter, selected, timeline]);
+  }, [active, mode, filter, selected, timeline, scope]);
 }

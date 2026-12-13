@@ -264,5 +264,9 @@ fn segment_hit(start: Projected, end: Projected, cursor: Vec2, eye: Vec3) -> Opt
 }
 
 pub(crate) fn frame(cam: &mut CityCamera, p: &Pickable) {
-    cam.frame_object((p.min + p.max) * 0.5, (p.max - p.min).length().max(4.0));
+    frame_box(cam, p.min, p.max);
+}
+
+pub(crate) fn frame_box(cam: &mut CityCamera, min: Vec3, max: Vec3) {
+    cam.frame_object((min + max) * 0.5, (max - min).length().max(4.0));
 }

@@ -14,13 +14,19 @@ export interface ArcEnds {
   to: string;
 }
 
+export interface Group {
+  members: Set<string>;
+  arcs: ArcEnds[];
+}
+
 export interface View {
   mode: string;
   filter: FilterState;
   timeline: number | null;
   selectedId: string | null;
   path: string[];
-  group: { members: Set<string>; arcs: ArcEnds[] } | null;
+  group: Group | null;
+  scope: Set<string> | null;
 }
 
 function cycleArcs(city: City, states: Uint8Array): ArcEnds[] {
@@ -41,6 +47,24 @@ function cycleArcs(city: City, states: Uint8Array): ArcEnds[] {
   return arcs;
 }
 
+function boundaryArcs(city: City, scope: Set<string>): ArcEnds[] {
+  const arcs: ArcEnds[] = [];
+  for (const id of scope)
+    for (const neighbour of city.adj.get(id) ?? [])
+      if (!scope.has(neighbour)) arcs.push({ from: id, to: neighbour });
+  return arcs;
+}
+
+// What lights up besides the selection itself: its neighbours, or the
+// buildings just outside a focused folder that it talks to.
+function relatedTo(city: City, v: View): Set<string> {
+  if (v.selectedId) return city.adj.get(v.selectedId) ?? new Set();
+  if (v.scope) return new Set(boundaryArcs(city, v.scope).map((a) => a.to));
+  return new Set();
+}
+
+// Colour is kept inside a focused folder (NORMAL, not BRIGHT) so the colour
+// mode still answers which part of it is hot.
 function stateOf(
   b: BuildingInfo,
   v: View,
@@ -51,9 +75,12 @@ function stateOf(
   if (!isVisible(b, v.filter, v.timeline)) return FADED;
   if (onPath.size > 0) return onPath.has(b.id) ? BRIGHT : DIM;
   if (v.group) return v.group.members.has(b.id) ? BRIGHT : DIM;
-  if (!v.selectedId) return NORMAL;
-  if (b.id === v.selectedId) return BRIGHT;
-  return related.has(b.id) ? NORMAL : DIM;
+  if (v.selectedId) {
+    if (b.id === v.selectedId) return BRIGHT;
+    return related.has(b.id) ? NORMAL : DIM;
+  }
+  if (v.scope) return v.scope.has(b.id) || related.has(b.id) ? NORMAL : DIM;
+  return NORMAL;
 }
 
 // The path replaces the neighbour highlight; both at once hides the answer.
@@ -68,6 +95,7 @@ function highlightedArcs(
   if (v.group) return v.group.arcs;
   if (v.selectedId)
     return [...related].map((id) => ({ from: v.selectedId!, to: id }));
+  if (v.scope) return boundaryArcs(city, v.scope);
   if (v.filter.only_cycles) return cycleArcs(city, states);
   return [];
 }
@@ -77,8 +105,7 @@ export function computeAppearance(city: City, v: View) {
   const colors = new Float32Array(city.list.length * 3);
   const states = new Uint8Array(city.list.length);
   const onPath = new Set(v.path);
-  const related: Set<string> =
-    (v.selectedId && city.adj.get(v.selectedId)) || new Set();
+  const related = relatedTo(city, v);
 
   city.list.forEach((b, i) => {
     colors.set(color(b, city.scales), i * 3);

@@ -13,6 +13,7 @@ interface Props {
   onLink: (fromId: string, toId: string) => void;
   onAnchor: (buildingId: string) => void;
   onPath: (buildingId: string) => void;
+  onFolder: (path: string) => void;
   anchorId: string | null;
 }
 
@@ -25,6 +26,7 @@ export function InspectorPanel({
   onLink,
   onAnchor,
   onPath,
+  onFolder,
   anchorId,
 }: Props) {
   if (selection.type === "None") return null;
@@ -48,6 +50,7 @@ export function InspectorPanel({
           onLink={(other) => onLink(selection.data.id, other)}
           onAnchor={onAnchor}
           onPath={onPath}
+          onFolder={onFolder}
           anchorId={anchorId}
         />
       )}

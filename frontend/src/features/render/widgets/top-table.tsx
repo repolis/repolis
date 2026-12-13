@@ -19,10 +19,11 @@ const PAGE_SIZE = 25;
 
 interface Props {
   buildings: BuildingInfo[];
+  scope: string | null;
   onPick: (id: string) => void;
 }
 
-export function TopTable({ buildings, onPick }: Props) {
+export function TopTable({ buildings, scope, onPick }: Props) {
   const [sortColumn, setSortColumn] = useState(0);
   const [ascending, setAscending] = useState(false);
   const [shown, setShown] = useState(PAGE_SIZE);
@@ -42,7 +43,12 @@ export function TopTable({ buildings, onPick }: Props) {
   }
 
   return (
-    <div className="mt-1 max-h-[50vh] overflow-y-auto rounded border border-gray-700 bg-gray-900/95">
+    <div className="mt-1 max-h-[50vh] min-h-0 overflow-y-auto rounded border border-gray-700 bg-gray-900/95">
+      {scope && (
+        <div className="px-2 pt-1.5 font-mono text-sky-300">
+          only in {scope}
+        </div>
+      )}
       <table className="w-full text-left">
         <thead className="sticky top-0 bg-gray-900 text-[10px] text-gray-500">
           <tr>

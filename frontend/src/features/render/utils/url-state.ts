@@ -8,6 +8,7 @@ export interface ViewURL {
   selected: string | null;
   timeline: number | null;
   camera: string | null;
+  scope: string | null;
 }
 
 export const EMPTY_VIEW: ViewURL = {
@@ -16,6 +17,7 @@ export const EMPTY_VIEW: ViewURL = {
   selected: null,
   timeline: null,
   camera: null,
+  scope: null,
 };
 
 // A new filter field needs one entry here.
@@ -76,6 +78,7 @@ export function encodeView(v: ViewURL): string {
   if (v.selected) p.set("s", v.selected);
   if (v.timeline !== null) p.set("t", String(v.timeline));
   if (v.camera) p.set("c", v.camera);
+  if (v.scope) p.set("in", v.scope);
   const s = p.toString();
   return s ? `#${s}` : "";
 }
@@ -108,6 +111,7 @@ export function decodeView(hash: string): ViewURL {
     selected: str("s"),
     timeline: num("t"),
     camera: cameraOk ? camera : null,
+    scope: str("in")?.replace(/\/+$/, "") || null,
   };
 }
 
@@ -117,6 +121,7 @@ export function isDefaultView(v: ViewURL): boolean {
     !encodeFilter(v.filter) &&
     v.selected === null &&
     v.timeline === null &&
-    v.camera === null
+    v.camera === null &&
+    v.scope === null
   );
 }

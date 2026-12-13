@@ -184,12 +184,13 @@ Rules:
   Field names follow the JSON (`snake_case`) there; frontend-only names are
   `camelCase`.
 - **The engine API** is the functions exported from `@/wasm/engine`
-  (`load_city_data`, `set_appearance`, `focus_building`, `set_show_links`,
-  `set_link_kinds`, `reset_camera`, `camera_state`, `set_camera_state`,
-  `label_positions`) plus window events `repolis:hover`, `repolis:select`,
-  `repolis:city` (see `hooks/use-engine-events.ts`). The frontend can only
-  use what is exported. A visual that needs new engine behaviour is an
-  engine change: ask.
+  (`load_city_data`, `set_appearance`, `focus_building`, `frame_buildings`,
+  `set_show_links`, `set_link_kinds`, `reset_camera`, `camera_state`,
+  `set_camera_state`, `label_positions`) plus window events
+  `repolis:hover`, `repolis:select`, `repolis:city` (see
+  `hooks/use-engine-events.ts`). The frontend can only use what is
+  exported. A visual that needs new engine behaviour is an engine change:
+  ask.
 
 ## Code style (all languages)
 
@@ -452,8 +453,9 @@ General:
   one of these files is the quickest way to check what the data actually
   contains before writing UI for it.
 - View state is in the URL fragment (`utils/url-state.ts`): colour mode,
-  filters, selection, timeline, camera. To reproduce a view, open the exact
-  URL; to set up a test state, build the URL instead of clicking.
+  filters, selection, timeline, camera, focused folder (`in=`). To
+  reproduce a view, open the exact URL; to set up a test state, build the
+  URL instead of clicking.
 - Engine events reach React as `repolis:hover`, `repolis:select`,
   `repolis:city` window events (`hooks/use-engine-events.ts`). When a click
   "does nothing", log there first to see whether the engine sent it.

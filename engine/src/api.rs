@@ -6,7 +6,7 @@ use crate::arcs::{ShowLinks, ShownKinds};
 use crate::camera::CityCamera;
 use crate::events::*;
 use crate::layout::LinkKinds;
-use crate::picking::{frame, Pickable};
+use crate::picking::{frame, frame_box, Pickable};
 use crate::{CityIndex, CityMap};
 
 pub fn queue_city_for_test(city: CityMap) {
@@ -25,6 +25,7 @@ enum Command {
     Reset,
     Camera(String),
     Focus(usize),
+    Frame(Vec<usize>),
     Links(bool),
     Kinds(LinkKinds),
     Appearance(Appearance),
@@ -63,6 +64,13 @@ pub fn load_city_data(val: JsValue) {
 #[wasm_bindgen]
 pub fn focus_building(index: usize) {
     queue(Command::Focus(index));
+}
+
+#[wasm_bindgen]
+pub fn frame_buildings(indices: Vec<u32>) {
+    queue(Command::Frame(
+        indices.into_iter().map(|i| i as usize).collect(),
+    ));
 }
 
 #[wasm_bindgen]
@@ -204,6 +212,34 @@ pub(crate) fn consume_commands(
                 }
                 dispatch_select(Some(target));
             }
+            Command::Frame(indices) => {
+                let Some(bounds) = building_bounds(&pickables, &indices) else {
+                    continue;
+                };
+                if let Ok(mut cam) = cam_q.single_mut() {
+                    frame_box(&mut cam, bounds.min, bounds.max);
+                }
+            }
         }
     }
+}
+
+struct Bounds {
+    min: Vec3,
+    max: Vec3,
+}
+
+fn building_bounds(pickables: &Query<&Pickable>, indices: &[usize]) -> Option<Bounds> {
+    let wanted: std::collections::HashSet<usize> = indices.iter().copied().collect();
+    pickables
+        .iter()
+        .filter(|p| matches!(p.target, Target::Building(i) if wanted.contains(&i)))
+        .map(|p| Bounds {
+            min: p.min,
+            max: p.max,
+        })
+        .reduce(|a, b| Bounds {
+            min: a.min.min(b.min),
+            max: a.max.max(b.max),
+        })
 }

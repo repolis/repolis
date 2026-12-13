@@ -6,6 +6,7 @@ import { Chips } from "./chips";
 import { FileGroups } from "./file-groups";
 import { Metric } from "./metric";
 import { Section } from "./section";
+import { SourcePath } from "./source-path";
 
 function formatAge(days: number): string {
   if (days <= 0) return "unknown";
@@ -21,6 +22,7 @@ interface Props {
   onLink: (otherId: string) => void;
   onAnchor: (id: string) => void;
   onPath: (id: string) => void;
+  onFolder: (path: string) => void;
   anchorId: string | null;
 }
 
@@ -32,6 +34,7 @@ export function BuildingInspector({
   onLink,
   onAnchor,
   onPath,
+  onFolder,
   anchorId,
 }: Props) {
   const [explanation, setExplanation] = useState<string | null>(null);
@@ -101,9 +104,7 @@ export function BuildingInspector({
           {info.name}
         </div>
         {info.source_file && (
-          <div className="font-mono text-[11px] break-all text-gray-400">
-            {info.source_file}
-          </div>
+          <SourcePath file={info.source_file} onFolder={onFolder} />
         )}
         <div className="mt-1 text-gray-400">
           District: <span className="text-gray-200">{info.district_name}</span>
@@ -119,7 +120,7 @@ export function BuildingInspector({
       <div className="grid grid-cols-3 gap-2 text-center">
         <Metric
           label="Complexity"
-          value={info.max_complexity > 0 ? `${info.max_complexity}` : "\u2013"}
+          value={info.max_complexity > 0 ? `${info.max_complexity}` : "-"}
         />
         <Metric label="Used by" value={String(info.fan_in)} />
         <Metric label="Uses" value={String(info.fan_out)} />
