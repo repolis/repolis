@@ -27,3 +27,26 @@ export const undirectedGraph = (pairs: [string, string][]) => {
   }
   return adj;
 };
+
+export const inFile = (
+  name: string,
+  source_file: string,
+  district_name = "Core",
+) =>
+  ({
+    ...widget,
+    id: `${source_file}::${name}`,
+    name,
+    source_file,
+    district_name,
+    calls: [],
+    called_by: [],
+  }) as BuildingInfo;
+
+export const repoFiles = [
+  inFile("Server", "src/net/http/server.go", "Network"),
+  inFile("Client", "src/net/http/client.go", "Network"),
+  inFile("Conn", "src/net/http/client.go", "Core"),
+  inFile("Config", "src/config.go"),
+  inFile("main", "main.go"),
+];
