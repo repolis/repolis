@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from "react";
+import { memo } from "react";
 
 import type { DistrictShare } from "../../../utils/tree-counts";
 import type { RowItem } from "../../../utils/tree-rows";
@@ -18,18 +18,6 @@ function rowColor(active: boolean, faded: boolean): string {
   if (active) return "bg-gray-700 text-white";
   if (faded) return "text-gray-600";
   return "text-gray-300";
-}
-
-// Not scrollIntoView: that also scrolls the overflow-hidden page behind the
-// canvas when the panel reaches past the viewport.
-function scrollWithin(row: HTMLElement) {
-  const list = row.parentElement;
-  if (!list) return;
-  const top = row.offsetTop;
-  const bottom = top + row.offsetHeight;
-  if (top < list.scrollTop) list.scrollTop = top;
-  else if (bottom > list.scrollTop + list.clientHeight)
-    list.scrollTop = bottom - list.clientHeight;
 }
 
 interface Props {
@@ -73,14 +61,9 @@ export const TreeRow = memo(function TreeRow({
   onPreview,
   onFocus,
 }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (active && ref.current) scrollWithin(ref.current);
-  }, [active]);
-
   return (
     <div
-      ref={ref}
+      data-row={rowId}
       onMouseEnter={() => onPreview(rowId, kind)}
       onFocus={() => onPreview(rowId, kind)}
       className={`group flex items-center gap-1.5 pr-2 hover:bg-gray-800 ${rowColor(active, faded)} ${marked ? "ring-1 ring-sky-400/70 ring-inset" : ""}`}

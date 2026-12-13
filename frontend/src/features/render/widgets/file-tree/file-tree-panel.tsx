@@ -1,6 +1,14 @@
-import { memo, useCallback, useMemo, useState, type FocusEvent } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+} from "react";
 
-import type { BuildingInfo } from "../../types";
+import type { BuildingInfo, SelectPayload } from "../../types";
 import {
   fileCount,
   nodesByPath,
@@ -108,6 +116,29 @@ function rowProps(row: RowItem, s: RowState) {
   };
 }
 
+// Not scrollIntoView: that also scrolls the overflow-hidden page behind the
+// canvas when the panel reaches past the viewport.
+function scrollWithin(row: HTMLElement) {
+  const list = row.parentElement;
+  if (!list) return;
+  const top = row.offsetTop;
+  const bottom = top + row.offsetHeight;
+  if (top < list.scrollTop) list.scrollTop = top;
+  else if (bottom > list.scrollTop + list.clientHeight)
+    list.scrollTop = bottom - list.clientHeight;
+}
+
+function scrollToRow(list: HTMLElement | null, rowId: string) {
+  const row = list?.querySelector<HTMLElement>(
+    `[data-row="${CSS.escape(rowId)}"]`,
+  );
+  if (row) scrollWithin(row);
+}
+
+function ancestorsOf(root: FolderNode, path: string): string[] {
+  return pathsToFile(root, path).filter((p) => p !== path);
+}
+
 function scopeText(scope: string, summary: ScopeSummary): string {
   return `in ${scope}: ${plural(summary.count, "building")}; uses ${summary.uses} outside, used by ${summary.usedBy}`;
 }
@@ -115,7 +146,9 @@ function scopeText(scope: string, summary: ScopeSummary): string {
 interface Props {
   root: FolderNode;
   visible: Set<string>;
-  selected: BuildingInfo | null;
+  // The payload, not the building: clicking the selected building again is a
+  // new payload, and should reveal its row even after its folder was closed.
+  selection: SelectPayload;
   hovered: BuildingInfo | null;
   scope: string | null;
   scopeSummary: ScopeSummary | null;
@@ -129,7 +162,7 @@ interface Props {
 export const FileTreePanel = memo(function FileTreePanel({
   root,
   visible,
-  selected,
+  selection,
   hovered,
   scope,
   scopeSummary,
@@ -139,20 +172,35 @@ export const FileTreePanel = memo(function FileTreePanel({
   onScope,
   onPreview,
 }: Props) {
+  const selected = selection.type === "Building" ? selection.data : null;
+  const selectedId = selected?.id ?? null;
   const [open, setOpen] = useState(() =>
     initiallyOpen(root, [selected?.source_file ?? null, scope]),
   );
   const [matchingOnly, setMatchingOnly] = useState(false);
-  const [revealedId, setRevealedId] = useState(selected?.id ?? null);
+  const [revealedSelection, setRevealedSelection] = useState(selection);
+  const [revealedScope, setRevealedScope] = useState(scope);
+  const list = useRef<HTMLDivElement>(null);
 
-  const selectedId = selected?.id ?? null;
-  if (selectedId !== revealedId) {
-    setRevealedId(selectedId);
+  if (selection !== revealedSelection) {
+    setRevealedSelection(selection);
     if (selected)
       setOpen((current) =>
         withPaths(current, pathsToFile(root, selected.source_file)),
       );
   }
+  // Only the folders above it: focusing a row from the tree leaves that row
+  // as it was, and search or the inspector path still bring it into view.
+  if (scope !== revealedScope) {
+    setRevealedScope(scope);
+    if (scope)
+      setOpen((current) => withPaths(current, ancestorsOf(root, scope)));
+  }
+
+  useEffect(() => {
+    if (selection.type === "Building")
+      scrollToRow(list.current, selection.data.id);
+  }, [selection]);
 
   const nodes = useMemo(() => nodesByPath(root), [root]);
   const spreads = useMemo(() => spreadsOf(nodes), [nodes]);
@@ -160,7 +208,7 @@ export const FileTreePanel = memo(function FileTreePanel({
     () =>
       new Map(
         [...nodes.values()]
-          .filter((n) => n.buildings.length > 1)
+          .filter((n) => n.kind === "folder" || n.buildings.length > 1)
           .map((n) => [n.path, folderColor(n.buildings)]),
       ),
     [nodes, folderColor],
@@ -256,6 +304,7 @@ export const FileTreePanel = memo(function FileTreePanel({
       )}
 
       <div
+        ref={list}
         className="relative min-h-0 overflow-y-auto py-1"
         onMouseLeave={() => onPreview(null)}
         onBlur={leaveList}

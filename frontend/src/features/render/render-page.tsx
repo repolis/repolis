@@ -430,7 +430,7 @@ export default function RenderPage() {
               <FileTreePanel
                 root={fileTree}
                 visible={visible}
-                selected={selection.type === "Building" ? selection.data : null}
+                selection={selection}
                 hovered={hovered}
                 scope={scopeSet && scope}
                 scopeSummary={scopeInfo}
