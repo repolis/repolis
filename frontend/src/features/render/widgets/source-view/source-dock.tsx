@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { useSourceFile } from "../../hooks/use-source-file";
 import type { BuildingInfo, SourceTarget } from "../../types";
@@ -20,10 +27,8 @@ const MAX_WIDTH_SHARE = 0.75;
 const START_WIDTH_SHARE = 0.45;
 
 function clampWidth(width: number): number {
-  return Math.max(
-    MIN_WIDTH_PX,
-    Math.min(width, window.innerWidth * MAX_WIDTH_SHARE),
-  );
+  const widest = window.innerWidth * MAX_WIDTH_SHARE;
+  return Math.min(Math.max(width, MIN_WIDTH_PX), widest);
 }
 
 const NO_SPANS: OwnedSpan[] = [];
@@ -65,6 +70,11 @@ export function SourceDock({
     clampWidth(window.innerWidth * START_WIDTH_SHARE),
   );
   const [detailsShown, setDetailsShown] = useState(true);
+  useEffect(() => {
+    const fitWindow = () => setWidth((current) => clampWidth(current));
+    window.addEventListener("resize", fitWindow);
+    return () => window.removeEventListener("resize", fitWindow);
+  }, []);
   const source = useSourceFile(repoUrl, commit, target.file, reload);
   const file = source.status === "ready" ? source.file : null;
 
@@ -163,7 +173,7 @@ export function SourceDock({
           owners={owners}
           complexity={complexity}
           selectedId={selected?.id ?? null}
-          line={target.line}
+          target={target}
           colorOf={colorOf}
           onLine={showLine}
           onOwner={selectOwner}

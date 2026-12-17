@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import type { BuildingInfo, SourceFile } from "../../../types";
+import type { BuildingInfo, SourceFile, SourceTarget } from "../../../types";
 import type { OwnedSpan } from "../../../utils/source-lines";
 import { CodeLine, LINE_HEIGHT_PX } from "./code-line";
 import { GutterCell } from "./gutter-cell";
@@ -39,7 +39,7 @@ interface Props {
   owners: (OwnedSpan | null)[];
   complexity: Map<number, number>;
   selectedId: string | null;
-  line: number | null;
+  target: SourceTarget;
   colorOf: (b: BuildingInfo) => string;
   onLine: (line: number) => void;
   onOwner: (line: number) => void;
@@ -51,7 +51,7 @@ export function CodeView({
   owners,
   complexity,
   selectedId,
-  line,
+  target,
   colorOf,
   onLine,
   onOwner,
@@ -61,8 +61,8 @@ export function CodeView({
   const stripes = stripeColors(owners, colorOf);
 
   useEffect(() => {
-    if (list.current) reveal(list.current, line);
-  }, [file, line]);
+    if (list.current) reveal(list.current, target.line);
+  }, [file, target]);
 
   return (
     <div
@@ -93,7 +93,7 @@ export function CodeView({
               owned={
                 selectedId !== null && owners[i]?.building.id === selectedId
               }
-              marked={line === i + 1}
+              marked={target.line === i + 1}
             />
           ))}
         </div>
