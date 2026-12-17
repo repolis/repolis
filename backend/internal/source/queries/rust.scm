@@ -149,8 +149,9 @@
 (raw_string_literal) @string
 
 (boolean_literal) @constant.builtin
-(integer_literal) @constant.builtin
-(float_literal) @constant.builtin
+; Upstream has @constant.builtin; @number matches the C and Go queries.
+(integer_literal) @number
+(float_literal) @number
 
 (escape_sequence) @escape
 
