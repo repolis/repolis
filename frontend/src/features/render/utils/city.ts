@@ -8,6 +8,7 @@ import type {
   LinkInfo,
   PathInfo,
   SelectPayload,
+  Span,
 } from "../types";
 import {
   buildBundles,
@@ -31,10 +32,23 @@ export interface RawCity {
   stats: RawStats;
 }
 
+interface RawSpan extends Omit<Span, "file" | "complexity"> {
+  file?: string;
+  complexity?: number;
+}
+
 type RawBuilding = Omit<
   BuildingInfo,
-  "district_name" | "typology" | "calls" | "called_by"
->;
+  "district_name" | "typology" | "calls" | "called_by" | "spans"
+> & { spans: RawSpan[] };
+
+function fullSpans(b: RawBuilding): Span[] {
+  return b.spans.map((s) => ({
+    ...s,
+    file: s.file ?? b.source_file,
+    complexity: s.complexity ?? 0,
+  }));
+}
 
 interface RawDistrict extends Omit<
   DistrictInfo,
@@ -139,7 +153,7 @@ export function buildCity(raw: RawCity): City {
       const info = {
         ...b,
         fields: b.fields ?? [],
-        methods: b.methods ?? [],
+        spans: fullSpans(b),
         district_name: d.name,
         typology: d.typology,
         calls: refsOf(callees.get(b.id)),

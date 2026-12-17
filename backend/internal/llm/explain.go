@@ -24,8 +24,8 @@ func (c *Client) ExplainBuilding(ctx context.Context, b models.Building, source 
 	if len(b.Fields) > 0 {
 		fmt.Fprintf(&p, "Fields (%d): %s\n", b.NumFields, truncate(strings.Join(b.Fields, ", "), 400))
 	}
-	if len(b.Methods) > 0 {
-		fmt.Fprintf(&p, "Functions (%d): %s\n", b.NumMethods, truncate(strings.Join(b.Methods, ", "), 400))
+	if names := b.FunctionNames(); len(names) > 0 {
+		fmt.Fprintf(&p, "Functions (%d): %s\n", b.NumMethods, truncate(strings.Join(names, ", "), 400))
 	}
 	if len(callees) > 0 {
 		fmt.Fprintf(&p, "Depends on: %s\n", truncate(strings.Join(callees, ", "), 200))

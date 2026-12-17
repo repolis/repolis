@@ -113,6 +113,14 @@ var labelCases = []labelCase{
 	{[]string{"csv_parse", "csv_fini", "csv_set_delim", "csv_write", "csv_fwrite", "csv_init"}, []string{"root"}, 12, nil, []string{"csv", "pars", "delimit", "writ"}},
 }
 
+func functionSpans(names ...string) []models.Span {
+	spans := make([]models.Span, len(names))
+	for i, name := range names {
+		spans[i] = models.Span{Kind: models.SpanFunction, Name: name}
+	}
+	return spans
+}
+
 type explainCase struct {
 	b      models.Building
 	source string
@@ -121,16 +129,16 @@ type explainCase struct {
 
 var explainCases = []explainCase{
 	{models.Building{Name: "Rect", Kind: "struct", SourceFile: "src/math/rect.h", Language: "c", Fields: []string{"x", "y", "w", "h"}, NumFields: 4,
-		Methods: []string{"rect_from_points", "rect_contains_point", "rect_side_distance", "rects_overlap"}, NumMethods: 4},
+		Spans: functionSpans("rect_from_points", "rect_contains_point", "rect_side_distance", "rects_overlap"), NumMethods: 4},
 		"typedef struct {\n    float x, y, w, h;\n} Rect;", []string{"rectangle"}},
 	{models.Building{Name: "csv_parser", Kind: "struct", SourceFile: "libcsv.c", Language: "c",
 		Fields: []string{"pstate", "quoted", "spaces", "entry_buf", "entry_pos", "entry_size", "status", "options", "quote_char", "delim_char"}, NumFields: 10,
-		Methods: []string{"csv_init", "csv_parse", "csv_fini", "csv_set_delim", "csv_free"}, NumMethods: 5},
+		Spans: functionSpans("csv_init", "csv_parse", "csv_fini", "csv_set_delim", "csv_free"), NumMethods: 5},
 		"struct csv_parser {\n  int pstate;\n  int quoted;\n  size_t spaces;\n  unsigned char * entry_buf;\n  size_t entry_pos;\n  size_t entry_size;\n  int status;\n  unsigned char options;\n  unsigned char quote_char;\n  unsigned char delim_char;\n};",
 		[]string{"csv"}},
 	{models.Building{Name: "git_revwalk", Kind: "struct", SourceFile: "src/libgit2/revwalk.h", Language: "c",
 		Fields: []string{"odb", "commits", "iterator_topo", "iterator_rand", "iterator_reverse", "sorting", "hide_cb"}, NumFields: 7,
-		Methods: []string{"git_revwalk_new", "git_revwalk_push", "git_revwalk_hide", "git_revwalk_next", "git_revwalk_sorting"}, NumMethods: 5},
+		Spans: functionSpans("git_revwalk_new", "git_revwalk_push", "git_revwalk_hide", "git_revwalk_next", "git_revwalk_sorting"), NumMethods: 5},
 		"", []string{"commit", "histor", "walk"}},
 }
 

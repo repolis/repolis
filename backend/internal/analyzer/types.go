@@ -11,6 +11,8 @@ type RawStruct struct {
 	Fields      []string `json:"fields"`
 	FieldTypes  []string `json:"field_types"`
 	LinesOfCode int      `json:"lines_of_code"`
+	StartLine   int      `json:"start_line"`
+	EndLine     int      `json:"end_line"`
 }
 
 type RawFunction struct {
@@ -26,6 +28,8 @@ type RawFunction struct {
 	Calls       []lang.Ref `json:"calls"`
 	Complexity  int        `json:"complexity"`
 	LinesOfCode int        `json:"lines_of_code"`
+	StartLine   int        `json:"start_line"`
+	EndLine     int        `json:"end_line"`
 }
 
 type FileInfo struct {

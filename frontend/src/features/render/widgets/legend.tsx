@@ -17,7 +17,7 @@ export function Legend({ summary, mode = "typology" }: Props) {
   const { help, ends, swatches } = colorMode(mode);
 
   return (
-    <div className="absolute right-4 bottom-4 z-40 w-64 rounded border border-gray-700 bg-gray-900/95 text-xs text-gray-200">
+    <div className="pointer-events-auto w-64 justify-self-end rounded border border-gray-700 bg-gray-900/95 text-xs text-gray-200">
       <button
         className="flex w-full items-center justify-between px-3 py-2 text-left font-semibold"
         onClick={() => setOpen(!open)}

@@ -36,9 +36,11 @@ interface Props {
   title: string;
   focusPath: string | null;
   focused: boolean;
+  hasSource: boolean;
   onActivate: (rowId: string, kind: RowKind) => void;
   onPreview: (rowId: string, kind: RowKind) => void;
   onFocus: (path: string) => void;
+  onSource: (rowId: string, kind: RowKind) => void;
 }
 
 export const TreeRow = memo(function TreeRow({
@@ -57,9 +59,11 @@ export const TreeRow = memo(function TreeRow({
   title,
   focusPath,
   focused,
+  hasSource,
   onActivate,
   onPreview,
   onFocus,
+  onSource,
 }: Props) {
   return (
     <div
@@ -106,6 +110,15 @@ export const TreeRow = memo(function TreeRow({
           }`}
         >
           focus
+        </button>
+      )}
+      {hasSource && (
+        <button
+          onClick={() => onSource(rowId, kind)}
+          title="Read the code next to the city"
+          className="shrink-0 text-[10px] text-gray-500 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-gray-200"
+        >
+          code
         </button>
       )}
       {spread && <DistrictStrip spread={spread} />}

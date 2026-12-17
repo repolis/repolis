@@ -6,6 +6,30 @@ export interface BuildingRef {
   file: string;
 }
 
+export interface Span {
+  kind: "type" | "function";
+  name: string;
+  file: string;
+  start_line: number;
+  end_line: number;
+  complexity: number;
+}
+
+export interface SourceTarget {
+  file: string;
+  line: number | null;
+}
+
+export interface CodeSegment {
+  text: string;
+  kind?: string;
+}
+
+export interface SourceFile {
+  language: string;
+  lines: CodeSegment[][];
+}
+
 export interface BuildingInfo {
   id: string;
   name: string;
@@ -18,6 +42,8 @@ export interface BuildingInfo {
   num_fields: number;
   num_methods: number;
   lines_of_code: number;
+  /** Can reach into other files than source_file. */
+  spans: Span[];
   max_complexity: number;
   sum_complexity: number;
   fan_in: number;
@@ -39,7 +65,6 @@ export interface BuildingInfo {
   cycle_id: number;
   smell?: Smell;
   fields: string[];
-  methods: string[];
   calls: BuildingRef[];
   called_by: BuildingRef[];
 }

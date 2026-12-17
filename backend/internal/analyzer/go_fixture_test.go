@@ -164,7 +164,7 @@ func TestGoSameMethodNameOnSeveralTypes(t *testing.T) {
 	d := goDraft(t)
 	methods := map[string][]string{}
 	for _, b := range d.Buildings {
-		methods[b.Name] = b.Methods
+		methods[b.Name] = b.FunctionNames()
 	}
 	for _, typ := range []string{"jsonCodec", "xmlCodec", "yamlCodec"} {
 		got := methods[typ]

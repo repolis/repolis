@@ -75,6 +75,7 @@ function buildingRowProps(
     title: buildingTitle(b),
     focusPath: file?.path ?? null,
     focused: file !== null && file.path === s.scope,
+    hasSource: true,
   };
 }
 
@@ -96,6 +97,7 @@ function nodeRowProps(
     title: node.kind === "folder" ? folderTitle(node, spread ?? []) : node.path,
     focusPath: node.path,
     focused: node.path === s.scope,
+    hasSource: node.kind === "file",
   };
 }
 
@@ -157,6 +159,7 @@ interface Props {
   onPick: (id: string) => void;
   onScope: (path: string | null) => void;
   onPreview: (ids: string[] | null) => void;
+  onSource: (rowId: string, kind: RowKind) => void;
 }
 
 export const FileTreePanel = memo(function FileTreePanel({
@@ -171,6 +174,7 @@ export const FileTreePanel = memo(function FileTreePanel({
   onPick,
   onScope,
   onPreview,
+  onSource,
 }: Props) {
   const selected = selection.type === "Building" ? selection.data : null;
   const selectedId = selected?.id ?? null;
@@ -316,6 +320,7 @@ export const FileTreePanel = memo(function FileTreePanel({
             onActivate={activate}
             onPreview={preview}
             onFocus={focus}
+            onSource={onSource}
           />
         ))}
       </div>

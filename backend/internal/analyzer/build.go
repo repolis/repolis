@@ -34,15 +34,11 @@ func BuildDraft(raw *RawExtraction, history map[string]*git.FileHistory, st *Sym
 
 	ownerOf := make(map[string]string, len(raw.Functions))
 	for _, a := range st.Assocs {
-		if a.Chosen != "" {
-			ownerOf[funcKey(a.Fn)] = a.Chosen
-		} else {
-			ownerOf[funcKey(a.Fn)] = moduleID(a.Fn.SourceFile)
-		}
+		ownerOf[funcKey(a.Fn)] = buildingOf(a)
 	}
 
 	d := &Draft{Symbols: st}
-	d.assemble(raw, st, ownerOf)
+	d.assemble(raw, st)
 	d.Edges = BuildDependencies(raw, st, ownerOf)
 	d.attachHistory(history)
 	d.computeCoupling()
@@ -68,22 +64,33 @@ func BuildDraft(raw *RawExtraction, history map[string]*git.FileHistory, st *Sym
 }
 
 type ownerTotals struct {
-	methods       []string
+	functions     int
+	spans         []models.Span
 	source        string
 	maxComplexity int
 	sumComplexity int
 }
 
-func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable, ownerOf map[string]string) {
+func buildingOf(a *Assoc) string {
+	if a.Chosen != "" {
+		return a.Chosen
+	}
+	return moduleID(a.Fn.SourceFile)
+}
+
+// Per association, not through ownerOf: two #ifdef variants of one C function
+// share a funcKey but can belong to different buildings.
+func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable) {
 	owners := make(map[string]*ownerTotals)
 	for _, a := range st.Assocs {
-		owner := ownerOf[funcKey(a.Fn)]
+		owner := buildingOf(a)
 		o := owners[owner]
 		if o == nil {
 			o = &ownerTotals{}
 			owners[owner] = o
 		}
-		o.methods = append(o.methods, a.Fn.Name)
+		o.functions++
+		o.spans = append(o.spans, functionSpan(a.Fn))
 		o.sumComplexity += a.Fn.Complexity
 		o.maxComplexity = max(o.maxComplexity, a.Fn.Complexity)
 		// A building's attribution is the weakest of its members'.
@@ -116,7 +123,6 @@ func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable, ownerOf map[string
 
 	for _, t := range st.Types {
 		o := totalsOf(t.ID)
-		sort.Strings(o.methods)
 		src := o.source
 		if src == "" {
 			src = "none"
@@ -124,9 +130,10 @@ func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable, ownerOf map[string
 		d.Buildings = append(d.Buildings, models.Building{
 			ID: t.ID, Name: t.Name, Kind: "type",
 			SourceFile: t.SourceFile, Dir: t.Dir, Namespace: t.Namespace,
-			NumFields: len(t.Fields), NumMethods: len(o.methods),
-			Fields: nonNil(t.Fields), Methods: nonNil(o.methods),
+			NumFields: len(t.Fields), NumMethods: o.functions,
+			Fields:      nonNil(t.Fields),
 			LinesOfCode: t.LOC, AssocSource: src,
+			Spans:         spansOf(append(o.spans, typeSpan(t)), t.SourceFile),
 			Language:      fileOf(t.SourceFile).Language,
 			MaxComplexity: o.maxComplexity, SumComplexity: o.sumComplexity,
 		})
@@ -135,10 +142,10 @@ func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable, ownerOf map[string
 	// One "module" building per file with unattached functions left. Without
 	// these, free functions - most of a C codebase - are invisible, and
 	// libcsv renders as three buildings.
-	moduleFuncs := make(map[string][]string)
+	moduleFuncs := make(map[string]int)
 	for _, a := range st.Assocs {
 		if a.Chosen == "" {
-			moduleFuncs[a.Fn.SourceFile] = append(moduleFuncs[a.Fn.SourceFile], a.Fn.Name)
+			moduleFuncs[a.Fn.SourceFile]++
 		}
 	}
 	files := make([]string, 0, len(moduleFuncs))
@@ -148,22 +155,54 @@ func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable, ownerOf map[string
 	sort.Strings(files)
 
 	for _, f := range files {
-		fns := moduleFuncs[f]
-		sort.Strings(fns)
 		file := fileOf(f)
 		o := totalsOf(moduleID(f))
 		d.Buildings = append(d.Buildings, models.Building{
 			ID: moduleID(f), Name: filepath.Base(f), Kind: "module",
 			SourceFile: f, Dir: dirOf(f), Namespace: file.Namespace,
-			NumFields: file.FileScopeVars, NumMethods: len(fns),
-			Fields: []string{}, Methods: fns,
+			NumFields: file.FileScopeVars, NumMethods: moduleFuncs[f],
+			Fields:      []string{},
 			LinesOfCode: file.LinesOfCode, AssocSource: SourceRule,
+			Spans:         spansOf(o.spans, f),
 			Language:      file.Language,
 			MaxComplexity: o.maxComplexity, SumComplexity: o.sumComplexity,
 		})
 	}
 
 	slices.SortFunc(d.Buildings, func(a, b models.Building) int { return strings.Compare(a.ID, b.ID) })
+}
+
+func typeSpan(t TypeEntry) models.Span {
+	return models.Span{
+		Kind: models.SpanType, Name: t.Name, File: t.SourceFile,
+		StartLine: t.StartLine, EndLine: t.EndLine,
+	}
+}
+
+func functionSpan(fn *RawFunction) models.Span {
+	return models.Span{
+		Kind: models.SpanFunction, Name: fn.Name, File: fn.SourceFile,
+		StartLine: fn.StartLine, EndLine: fn.EndLine, Complexity: fn.Complexity,
+	}
+}
+
+func spansOf(spans []models.Span, ownFile string) []models.Span {
+	sortSpans(spans)
+	for i := range spans {
+		if spans[i].File == ownFile {
+			spans[i].File = ""
+		}
+	}
+	return spans
+}
+
+func sortSpans(spans []models.Span) {
+	slices.SortFunc(spans, func(a, b models.Span) int {
+		if c := strings.Compare(a.File, b.File); c != 0 {
+			return c
+		}
+		return a.StartLine - b.StartLine
+	})
 }
 
 func nonNil(s []string) []string {

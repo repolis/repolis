@@ -142,9 +142,10 @@ func (s *server) runAnalysis(j *jobs.Job, key, level string, latest bool) {
 		return
 	}
 
+	// Cached before it is sent: the source view reads files through the cache.
+	writeCachedCity(key, draft)
 	// Navigable on its own and ready in a fraction of the LLM pass's time.
 	j.Emit(jobs.Event{Type: jobs.EventCity, City: draft, Refined: false})
-	writeCachedCity(key, draft)
 	if latest {
 		rememberCommit(j.RepoURL, j.Commit)
 	}
@@ -296,7 +297,7 @@ func (s *server) handleExplain(w http.ResponseWriter, r *http.Request) {
 	if _, clonePath, ok := db.FindClone(repoURL, commit); ok {
 		source = analyzer.ExtractSymbolSource(
 			filepath.Join(clonePath, building.SourceFile),
-			append([]string{building.Name}, building.Methods...),
+			append([]string{building.Name}, building.FunctionNames()...),
 		)
 	}
 

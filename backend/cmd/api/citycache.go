@@ -12,7 +12,7 @@ import (
 
 // cacheSchema is bumped whenever the CityMap shape changes, so a stale cache
 // entry can never be served to a renderer that expects different fields.
-const cacheSchema = "v4"
+const cacheSchema = "v6"
 
 func cacheKey(repoURL, commit string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(cacheSchema+"|"+repoURL+"@"+commit)))

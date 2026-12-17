@@ -58,7 +58,7 @@ export function ViewControls({
   const togglePanel = (p: SidePanel) => onPanel(panel === p ? null : p);
 
   return (
-    <div className="absolute top-14 left-4 z-40 flex max-h-[calc(100vh-6.5rem)] w-[26rem] flex-col text-xs">
+    <div className="absolute top-14 left-4 z-40 flex max-h-[calc(100vh-7rem)] w-[26rem] flex-col text-xs">
       <div className="flex shrink-0 items-center gap-2 rounded border border-gray-700 bg-gray-900/95 px-2 py-1.5">
         <span className="text-gray-500">Colour</span>
         <select
