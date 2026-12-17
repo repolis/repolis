@@ -3,6 +3,8 @@ package source
 import (
 	"strings"
 	"testing"
+
+	"github.com/repolis/repolis/backend/internal/analyzer/lang"
 )
 
 func kindsOnLine(t *testing.T, f File, line int) map[string]string {
@@ -74,7 +76,7 @@ func TestHighlightRejectsUnknownAndLargeFiles(t *testing.T) {
 	if _, err := Highlight("notes.txt", []byte("hi")); err == nil {
 		t.Error("a file without a grammar was highlighted")
 	}
-	if _, err := Highlight("big.c", make([]byte, MaxFileBytes+1)); err != ErrTooLarge {
+	if _, err := Highlight("big.c", make([]byte, lang.MaxFileBytes+1)); err != ErrTooLarge {
 		t.Errorf("oversized file: err = %v, want ErrTooLarge", err)
 	}
 }

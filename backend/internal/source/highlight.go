@@ -14,8 +14,6 @@ import (
 	"github.com/repolis/repolis/backend/internal/analyzer/lang"
 )
 
-const MaxFileBytes = 4 * 1024 * 1024
-
 var ErrTooLarge = errors.New("file too large to show")
 
 //go:embed queries/*.scm
@@ -109,7 +107,7 @@ func Highlight(path string, content []byte) (File, error) {
 	if l == nil {
 		return File{}, fmt.Errorf("no grammar for %s", path)
 	}
-	if len(content) > MaxFileBytes {
+	if len(content) > lang.MaxFileBytes {
 		return File{}, ErrTooLarge
 	}
 	h, err := highlighterFor(l)

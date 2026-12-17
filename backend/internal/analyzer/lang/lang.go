@@ -29,6 +29,10 @@ type Import struct {
 }
 
 // Only types that declare members; forward declarations must not be reported.
+// Larger files are left out of the city: generated blobs (amalgamations,
+// tables) cost parse time for nothing.
+const MaxFileBytes = 4 * 1024 * 1024
+
 type TypeDef struct {
 	Name       string
 	Fields     []string

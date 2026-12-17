@@ -15,7 +15,7 @@ func ExtractSymbolSource(fullPath string, symbolNames []string) string {
 		return ""
 	}
 	content, err := os.ReadFile(fullPath)
-	if err != nil || len(content) > 4*1024*1024 {
+	if err != nil || len(content) > lang.MaxFileBytes {
 		return ""
 	}
 
