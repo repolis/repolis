@@ -34,15 +34,11 @@ func BuildDraft(raw *RawExtraction, history map[string]*git.FileHistory, st *Sym
 
 	ownerOf := make(map[string]string, len(raw.Functions))
 	for _, a := range st.Assocs {
-		if a.Chosen != "" {
-			ownerOf[funcKey(a.Fn)] = a.Chosen
-		} else {
-			ownerOf[funcKey(a.Fn)] = moduleID(a.Fn.SourceFile)
-		}
+		ownerOf[funcKey(a.Fn)] = buildingOf(a)
 	}
 
 	d := &Draft{Symbols: st}
-	d.assemble(raw, st, ownerOf)
+	d.assemble(raw, st)
 	d.Edges = BuildDependencies(raw, st, ownerOf)
 	d.attachHistory(history)
 	d.computeCoupling()
@@ -75,10 +71,19 @@ type ownerTotals struct {
 	sumComplexity int
 }
 
-func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable, ownerOf map[string]string) {
+func buildingOf(a *Assoc) string {
+	if a.Chosen != "" {
+		return a.Chosen
+	}
+	return moduleID(a.Fn.SourceFile)
+}
+
+// Per association, not through ownerOf: two #ifdef variants of one C function
+// share a funcKey but can belong to different buildings.
+func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable) {
 	owners := make(map[string]*ownerTotals)
 	for _, a := range st.Assocs {
-		owner := ownerOf[funcKey(a.Fn)]
+		owner := buildingOf(a)
 		o := owners[owner]
 		if o == nil {
 			o = &ownerTotals{}

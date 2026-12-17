@@ -1,6 +1,9 @@
 package analyzer
 
 import (
+	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -234,5 +237,36 @@ func TestSpansFollowFunctionsIntoOtherFiles(t *testing.T) {
 	}
 	if !slices.Equal(rect.Spans, want) {
 		t.Errorf("Rect spans = %+v, want %+v", rect.Spans, want)
+	}
+}
+
+func TestIfdefVariantsKeepTheirOwnBuildings(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"box.h": "typedef struct { int w; } Box;\n",
+		"box.c": "#include \"box.h\"\n#ifdef WIDE\nvoid widen(Box *b) { b->w++; }\n#else\nvoid widen(int w) { w++; }\n#endif\n",
+	}
+	for name, code := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(code), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw, err := ExtractRepository(dir)
+	if err != nil {
+		t.Fatalf("ExtractRepository: %v", err)
+	}
+	d := BuildDraft(raw, nil, nil)
+
+	lines := map[string][]int{}
+	for _, b := range d.Buildings {
+		for _, s := range b.Spans {
+			if s.Name == "widen" {
+				lines[b.ID] = append(lines[b.ID], s.StartLine)
+			}
+		}
+	}
+	want := map[string][]int{typeID("box.h", "Box"): {3}, moduleID("box.c"): {5}}
+	if !maps.EqualFunc(lines, want, slices.Equal) {
+		t.Errorf("widen spans by building = %v, want %v", lines, want)
 	}
 }
