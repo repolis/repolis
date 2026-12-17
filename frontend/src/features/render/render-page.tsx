@@ -506,10 +506,6 @@ export default function RenderPage() {
         {summary && !loader.error && (
           <>
             <DistrictLabels districts={summary.districts} />
-            <div className="pointer-events-none absolute bottom-2.5 left-3 z-30 font-mono text-[11px] text-white/80">
-              drag: orbit; scroll: zoom; WASD: pan; click: select; Esc: clear;
-              R: reset
-            </div>
             <SearchBar
               summary={summary}
               folders={folders}
@@ -564,7 +560,6 @@ export default function RenderPage() {
                 />
               )}
             </ViewControls>
-            <Legend summary={summary} mode={mode} />
             {filter.only_cycles && (
               <CycleList
                 cycles={summary.cycles}
@@ -587,11 +582,20 @@ export default function RenderPage() {
               onClear={clearPath}
             />
             <Tooltip hover={tooltipHover(selection, hover)} />
-            <Timeline
-              summary={summary}
-              day={timelineDay}
-              onChange={setTimelineDay}
-            />
+            <div className="@container pointer-events-none absolute inset-x-3 bottom-2.5 z-40 grid grid-cols-[minmax(0,1fr)_minmax(15rem,34rem)_minmax(16rem,1fr)] items-end gap-3">
+              <div className="font-mono text-[11px] text-white/80">
+                <span className="hidden @min-[64rem]:inline">
+                  drag: orbit; scroll: zoom; WASD: pan; click: select; Esc:
+                  clear; R: reset
+                </span>
+              </div>
+              <Timeline
+                summary={summary}
+                day={timelineDay}
+                onChange={setTimelineDay}
+              />
+              <Legend summary={summary} mode={mode} />
+            </div>
             {(loader.busy || !summary.refined) && (
               <div className="absolute bottom-16 left-1/2 z-40 -translate-x-1/2 rounded border border-gray-700 bg-gray-900/95 px-3 py-1.5 text-xs text-gray-300">
                 {loader.status}

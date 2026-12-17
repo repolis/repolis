@@ -41,7 +41,7 @@ export function Timeline({ summary, day, onChange }: Props) {
     : null;
 
   return (
-    <div className="absolute bottom-4 left-1/2 z-40 flex w-[34rem] -translate-x-1/2 items-center gap-3 rounded border border-gray-700 bg-gray-900/95 px-3 py-2 text-xs">
+    <div className="pointer-events-auto flex w-full items-center gap-3 rounded border border-gray-700 bg-gray-900/95 px-3 py-2 text-xs">
       <button
         onClick={() => {
           if (!playing) onChange(0);
