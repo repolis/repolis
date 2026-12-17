@@ -203,9 +203,10 @@ export default function RenderPage() {
 
   const city = useRef<City | null>(null);
   const restored = useRef(false);
-  // A building picked from the dock's gutter is already on screen there, so
-  // selecting it must not move the dock to the building's own file.
-  const pickedInDock = useRef<string | null>(null);
+  // A building picked from the dock's gutter, or restored from a URL that also
+  // names a source line, is already where the dock should be, so selecting it
+  // must not move the dock to the building's own file.
+  const keepDockFor = useRef<string | null>(null);
 
   const loader = useCityLoader(repoUrl, pinned, (raw: RawCity) => {
     city.current = buildCity(raw);
@@ -230,10 +231,10 @@ export default function RenderPage() {
       const next = city.current ? toSelection(city.current, t) : NOTHING;
       setSelection(next);
       setPath(null);
-      const fromDock =
-        next.type === "Building" && next.data.id === pickedInDock.current;
-      pickedInDock.current = null;
-      if (next.type === "Building" && !fromDock)
+      const keepDock =
+        next.type === "Building" && next.data.id === keepDockFor.current;
+      keepDockFor.current = null;
+      if (next.type === "Building" && !keepDock)
         setSource((open) => open && sourceTarget(next.data));
     },
     city: () => {
@@ -248,8 +249,10 @@ export default function RenderPage() {
 
       if (!restored.current) {
         restored.current = true;
-        if (initial.selected) focusIn(city.current, initial.selected);
-        else if (inScope.length > 0 && !initial.camera)
+        if (initial.selected) {
+          if (initial.source) keepDockFor.current = initial.selected;
+          focusIn(city.current, initial.selected);
+        } else if (inScope.length > 0 && !initial.camera)
           frameIn(city.current, framedIds(inScope, filter, timelineDay));
         if (initial.camera) set_camera_state(initial.camera);
       }
@@ -371,7 +374,7 @@ export default function RenderPage() {
 
   const pickInDock = useCallback(
     (id: string) => {
-      pickedInDock.current = id;
+      keepDockFor.current = id;
       setPreview(null);
       pick(id);
     },
