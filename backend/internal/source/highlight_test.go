@@ -36,8 +36,8 @@ func TestHighlightEachLanguage(t *testing.T) {
 	}{
 		{"main.go", "package main\n\nfunc main() { println(\"hi\", 42) }\n", 3,
 			map[string]string{"func": "keyword", "main": "function", `"hi"`: "string", "42": "number"}},
-		{"lib.rs", "pub struct Rect { w: f64 }\n// note\nfn area(r: &Rect) -> f64 { r.w * 2.0 }\n", 3,
-			map[string]string{"fn": "keyword", "area": "function", "Rect": "type", "2.0": "number"}},
+		{"lib.rs", "pub struct Rect { w: f64 }\n// note\nfn area(r: &Rect) -> f64 { r.w * 2.0 * SCALE }\n", 3,
+			map[string]string{"fn": "keyword", "area": "function", "Rect": "type", "2.0": "number", "SCALE": "constant"}},
 		{"widget.c", "#include <stdio.h>\nstatic int clamp(int v) { return v; }\n", 2,
 			map[string]string{"static": "keyword", "clamp": "function", "return": "keyword"}},
 	}
