@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { BuildingInfo, SourceFile } from "../../../types";
 import type { OwnedSpan } from "../../../utils/source-lines";
 import { CodeLine, LINE_HEIGHT_PX } from "./code-line";
+import { GutterCell } from "./gutter-cell";
 
 // A revealed line sits a third of the way down, so the code that leads into
 // it is visible too.
@@ -68,22 +69,34 @@ export function CodeView({
       ref={list}
       className="min-h-0 flex-1 overflow-auto font-mono text-[12px] [tab-size:4]"
     >
-      <div className="w-max min-w-full py-1">
-        {file.lines.map((segments, i) => (
-          <CodeLine
-            key={i}
-            line={i + 1}
-            segments={segments}
-            stripe={stripes[i]}
-            owner={owners[i]?.building.name ?? null}
-            complexity={complexity.get(i + 1) ?? null}
-            owned={selectedId !== null && owners[i]?.building.id === selectedId}
-            marked={line === i + 1}
-            onLine={onLine}
-            onOwner={onOwner}
-            onOwnerHover={onOwnerHover}
-          />
-        ))}
+      {/* A sticky cell per line made long files scroll at ~20 fps. */}
+      <div className="flex w-max min-w-full py-1">
+        <div className="sticky left-0 z-10 shrink-0 bg-gray-950">
+          {file.lines.map((_, i) => (
+            <GutterCell
+              key={i}
+              line={i + 1}
+              stripe={stripes[i]}
+              owner={owners[i]?.building.name ?? null}
+              complexity={complexity.get(i + 1) ?? null}
+              onLine={onLine}
+              onOwner={onOwner}
+              onOwnerHover={onOwnerHover}
+            />
+          ))}
+        </div>
+        <div className="flex-1">
+          {file.lines.map((segments, i) => (
+            <CodeLine
+              key={i}
+              segments={segments}
+              owned={
+                selectedId !== null && owners[i]?.building.id === selectedId
+              }
+              marked={line === i + 1}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
