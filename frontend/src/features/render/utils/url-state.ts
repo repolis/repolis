@@ -1,4 +1,4 @@
-import type { FilterState } from "../types";
+import type { FilterState, SourceTarget } from "../types";
 import { EMPTY_FILTER } from "./filter";
 
 // In the fragment so it never reaches the server.
@@ -9,6 +9,7 @@ export interface ViewURL {
   timeline: number | null;
   camera: string | null;
   scope: string | null;
+  source: SourceTarget | null;
 }
 
 export const EMPTY_VIEW: ViewURL = {
@@ -18,6 +19,7 @@ export const EMPTY_VIEW: ViewURL = {
   timeline: null,
   camera: null,
   scope: null,
+  source: null,
 };
 
 // A new filter field needs one entry here.
@@ -70,6 +72,19 @@ function decodeFilter(s: string): FilterState {
   return f as unknown as FilterState;
 }
 
+function encodeSource(source: SourceTarget): string {
+  if (source.line === null) return source.file;
+  return `${source.file}:${source.line}`;
+}
+
+function decodeSource(s: string | null): SourceTarget | null {
+  if (!s) return null;
+  const withLine = /^(.+):(\d+)$/.exec(s);
+  if (!withLine) return { file: s, line: null };
+  const line = Number(withLine[2]);
+  return { file: withLine[1], line: line > 0 ? line : null };
+}
+
 export function encodeView(v: ViewURL): string {
   const p = new URLSearchParams();
   if (v.mode && v.mode !== "typology") p.set("m", v.mode);
@@ -79,6 +94,7 @@ export function encodeView(v: ViewURL): string {
   if (v.timeline !== null) p.set("t", String(v.timeline));
   if (v.camera) p.set("c", v.camera);
   if (v.scope) p.set("in", v.scope);
+  if (v.source) p.set("src", encodeSource(v.source));
   const s = p.toString();
   return s ? `#${s}` : "";
 }
@@ -112,6 +128,7 @@ export function decodeView(hash: string): ViewURL {
     timeline: num("t"),
     camera: cameraOk ? camera : null,
     scope: str("in")?.replace(/\/+$/, "") || null,
+    source: decodeSource(str("src")),
   };
 }
 
@@ -122,6 +139,7 @@ export function isDefaultView(v: ViewURL): boolean {
     v.selected === null &&
     v.timeline === null &&
     v.camera === null &&
-    v.scope === null
+    v.scope === null &&
+    v.source === null
   );
 }

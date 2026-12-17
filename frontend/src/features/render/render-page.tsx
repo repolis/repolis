@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useParams } from "@tanstack/react-router";
 
 import {
@@ -26,6 +33,7 @@ import type {
   LinkKinds,
   PathInfo,
   SelectPayload,
+  SourceTarget,
 } from "./types";
 import { computeAppearance, type Group } from "./utils/appearance";
 import {
@@ -46,13 +54,17 @@ import { closedLoop, shortestPath } from "./utils/graph";
 import { startingFrom } from "./utils/links";
 import { pinnedPath, splitCommit } from "./utils/permalink";
 import { scopeSummary } from "./utils/scope";
+import { spansByFile } from "./utils/source-lines";
+import { sourceTarget } from "./utils/spans";
 import { hottestLevel } from "./utils/tree-counts";
 import { decodeView } from "./utils/url-state";
 import { CycleList } from "./widgets/cycle-list";
 import { DistrictLabels } from "./widgets/district-labels";
+import type { RowKind } from "./widgets/file-tree/components/tree-row";
 import { FileTreePanel } from "./widgets/file-tree/file-tree-panel";
 import { InspectorPanel } from "./widgets/inspector/inspector-panel";
 import { Legend } from "./widgets/legend";
+import { SourceDock } from "./widgets/source-view/source-dock";
 import { Timeline } from "./widgets/timeline";
 import { TopTable } from "./widgets/top-table";
 import { ViewControls, type SidePanel } from "./widgets/view-controls";
@@ -126,6 +138,19 @@ function highlightedPath(
   return linkEnds(selection);
 }
 
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+  );
+}
+
+function isControl(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return isTyping(target) || ["BUTTON", "A"].includes(target.tagName);
+}
+
 function tooltipHover(
   selection: SelectPayload,
   hover: HoverInfo | null,
@@ -163,6 +188,8 @@ export default function RenderPage() {
   const [scope, setScope] = useState(initial.scope);
   const [preview, setPreview] = useState<string[] | null>(null);
   const [cycle, setCycle] = useState<Cycle | null>(null);
+  const [source, setSource] = useState<SourceTarget | null>(initial.source);
+  const [cityLoads, setCityLoads] = useState(0);
 
   const [summary, setSummary] = useState<CitySummary | null>(null);
   const [buildings, setBuildings] = useState<BuildingInfo[]>([]);
@@ -176,6 +203,9 @@ export default function RenderPage() {
 
   const city = useRef<City | null>(null);
   const restored = useRef(false);
+  // A building picked from the dock's gutter is already on screen there, so
+  // selecting it must not move the dock to the building's own file.
+  const pickedInDock = useRef<string | null>(null);
 
   const loader = useCityLoader(repoUrl, pinned, (raw: RawCity) => {
     city.current = buildCity(raw);
@@ -197,13 +227,20 @@ export default function RenderPage() {
       setHovered(building || null);
     },
     select: (t) => {
-      setSelection(city.current ? toSelection(city.current, t) : NOTHING);
+      const next = city.current ? toSelection(city.current, t) : NOTHING;
+      setSelection(next);
       setPath(null);
+      const fromDock =
+        next.type === "Building" && next.data.id === pickedInDock.current;
+      pickedInDock.current = null;
+      if (next.type === "Building" && !fromDock)
+        setSource((open) => open && sourceTarget(next.data));
     },
     city: () => {
       if (!city.current) return;
       setSummary(city.current.summary);
       setBuildings(city.current.list);
+      setCityLoads((n) => n + 1);
       setAnchor(null);
       setPath(null);
       const inScope = scope ? buildingsUnder(city.current.list, scope) : [];
@@ -220,11 +257,20 @@ export default function RenderPage() {
   });
 
   const selectedId = selection.type === "Building" ? selection.data.id : null;
-  useUrlSync(summary !== null, mode, filter, selectedId, timelineDay, scope);
+  useUrlSync(
+    summary !== null,
+    mode,
+    filter,
+    selectedId,
+    timelineDay,
+    scope,
+    source,
+  );
   const focused = filter.only_cycles ? cycle : null;
 
   const fileTree = useMemo(() => buildFileTree(buildings), [buildings]);
   const folders = useMemo(() => folderPaths(buildings), [buildings]);
+  const spanIndex = useMemo(() => spansByFile(buildings), [buildings]);
   const scoped = useMemo(
     () => (scope ? buildingsUnder(buildings, scope) : []),
     [buildings, scope],
@@ -317,6 +363,47 @@ export default function RenderPage() {
     [mode],
   );
 
+  const openSourceRow = useCallback((rowId: string, kind: RowKind) => {
+    const building = city.current?.buildings.get(rowId);
+    if (kind === "building" && building) setSource(sourceTarget(building));
+    else setSource({ file: rowId, line: null });
+  }, []);
+
+  const pickInDock = useCallback(
+    (id: string) => {
+      pickedInDock.current = id;
+      setPreview(null);
+      pick(id);
+    },
+    [pick],
+  );
+
+  function closeSource() {
+    setSource(null);
+    setPreview(null);
+  }
+
+  // Capture phase, so Esc closes the dock before the engine clears the
+  // selection.
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === "Escape" && source && !isTyping(e.target)) {
+      e.stopPropagation();
+      closeSource();
+    } else if (
+      e.key === "Enter" &&
+      !source &&
+      selection.type === "Building" &&
+      !isControl(e.target)
+    ) {
+      setSource(sourceTarget(selection.data));
+    }
+  });
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKey(e);
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
+  }, []);
+
   function tracePathTo(to: string) {
     if (!city.current || !anchor) return;
     const query = {
@@ -382,123 +469,152 @@ export default function RenderPage() {
     );
   }
 
-  return (
-    <div className="relative h-screen w-screen overflow-hidden bg-black">
-      <canvas
-        id="bevy-canvas"
-        className="h-full w-full"
-        style={{ cursor: hover?.kind === "link" ? "pointer" : undefined }}
-        onContextMenu={(e) => e.preventDefault()}
+  const inspector =
+    selection.type === "None" ? null : (
+      <InspectorPanel
+        docked={source !== null}
+        selection={selection}
+        repoUrl={repoUrl}
+        commit={loader.commit}
+        onClose={() => {
+          setSelection(NOTHING);
+          setPath(null);
+        }}
+        onPick={pick}
+        onLink={openLink}
+        onAnchor={pinAnchor}
+        onPath={tracePathTo}
+        onFolder={openFolder}
+        onSource={(b) => setSource(sourceTarget(b))}
+        anchorId={anchor?.id ?? null}
       />
+    );
 
-      {summary && !loader.error && (
-        <>
-          <DistrictLabels districts={summary.districts} />
-          <div className="pointer-events-none absolute bottom-2.5 left-3 z-30 font-mono text-[11px] text-white/80">
-            drag: orbit; scroll: zoom; WASD: pan; click: select; Esc: clear; R:
-            reset
-          </div>
-          <SearchBar
-            summary={summary}
-            folders={folders}
-            busy={loader.busy}
-            onPick={pick}
-            onFolder={openFolder}
-            onReset={reset}
-            onRegenerate={(level) => {
-              setSelection(NOTHING);
-              void loader.regenerate(level);
-            }}
-          />
-          <ViewControls
-            summary={summary}
-            mode={mode}
-            filter={filter}
-            links={links}
-            onMode={setMode}
-            onFilter={setFilter}
-            onLinks={showLinks}
-            kinds={kinds}
-            onKinds={showKinds}
-            panel={panel}
-            onPanel={(next) => {
-              setPanel(next);
-              setPreview(null);
-            }}
-          >
-            {panel === "files" && (
-              <FileTreePanel
-                root={fileTree}
-                visible={visible}
-                selection={selection}
-                hovered={hovered}
-                scope={scopeSet && scope}
-                scopeSummary={scopeInfo}
-                colorOf={colorOf}
-                folderColor={folderColor}
-                onPick={pickInTree}
-                onScope={pinScope}
-                onPreview={setPreview}
-              />
-            )}
-            {panel === "table" && (
-              <TopTable
-                buildings={(scoped.length > 0 ? scoped : buildings).filter(
-                  (b) => isVisible(b, filter, timelineDay),
-                )}
-                scope={scopeSet && scope}
-                onPick={pick}
-              />
-            )}
-          </ViewControls>
-          <Legend summary={summary} mode={mode} />
-          {filter.only_cycles && (
-            <CycleList
-              cycles={summary.cycles}
-              active={focused?.id ?? null}
-              loops={focused?.loops ?? []}
-              loop={focused?.loop ?? null}
-              nameOf={(id) => city.current?.buildings.get(id)?.name ?? id}
-              onCycle={pickCycle}
-              onLoop={(loop) => {
+  return (
+    <div className="relative flex h-screen w-screen overflow-hidden bg-black">
+      <div className="relative h-full min-w-0 flex-1">
+        <canvas
+          id="bevy-canvas"
+          className="h-full w-full"
+          style={{ cursor: hover?.kind === "link" ? "pointer" : undefined }}
+          onContextMenu={(e) => e.preventDefault()}
+        />
+
+        {summary && !loader.error && (
+          <>
+            <DistrictLabels districts={summary.districts} />
+            <div className="pointer-events-none absolute bottom-2.5 left-3 z-30 font-mono text-[11px] text-white/80">
+              drag: orbit; scroll: zoom; WASD: pan; click: select; Esc: clear;
+              R: reset
+            </div>
+            <SearchBar
+              summary={summary}
+              folders={folders}
+              busy={loader.busy}
+              onPick={pick}
+              onFolder={openFolder}
+              onReset={reset}
+              onRegenerate={(level) => {
                 setSelection(NOTHING);
-                clearPath();
-                setCycle(cycle && { ...cycle, loop });
+                void loader.regenerate(level);
               }}
             />
-          )}
-          <InspectorPanel
-            selection={selection}
-            repoUrl={repoUrl}
-            commit={loader.commit}
-            onClose={() => {
-              setSelection(NOTHING);
-              setPath(null);
-            }}
-            onPick={pick}
-            onLink={openLink}
-            onAnchor={pinAnchor}
-            onPath={tracePathTo}
-            onFolder={openFolder}
-            anchorId={anchor?.id ?? null}
-          />
-          <PathBanner
-            anchorName={anchor?.name ?? null}
-            path={path?.info ?? null}
-            onClear={clearPath}
-          />
-          <Tooltip hover={tooltipHover(selection, hover)} />
-          <Timeline
-            summary={summary}
-            day={timelineDay}
-            onChange={setTimelineDay}
-          />
-          {(loader.busy || !summary.refined) && (
-            <div className="absolute bottom-16 left-1/2 z-40 -translate-x-1/2 rounded border border-gray-700 bg-gray-900/95 px-3 py-1.5 text-xs text-gray-300">
-              {loader.status}
-            </div>
-          )}
-        </>
+            <ViewControls
+              summary={summary}
+              mode={mode}
+              filter={filter}
+              links={links}
+              onMode={setMode}
+              onFilter={setFilter}
+              onLinks={showLinks}
+              kinds={kinds}
+              onKinds={showKinds}
+              panel={panel}
+              onPanel={(next) => {
+                setPanel(next);
+                setPreview(null);
+              }}
+            >
+              {panel === "files" && (
+                <FileTreePanel
+                  root={fileTree}
+                  visible={visible}
+                  selection={selection}
+                  hovered={hovered}
+                  scope={scopeSet && scope}
+                  scopeSummary={scopeInfo}
+                  colorOf={colorOf}
+                  folderColor={folderColor}
+                  onPick={pickInTree}
+                  onScope={pinScope}
+                  onPreview={setPreview}
+                  onSource={openSourceRow}
+                />
+              )}
+              {panel === "table" && (
+                <TopTable
+                  buildings={(scoped.length > 0 ? scoped : buildings).filter(
+                    (b) => isVisible(b, filter, timelineDay),
+                  )}
+                  scope={scopeSet && scope}
+                  onPick={pick}
+                />
+              )}
+            </ViewControls>
+            <Legend summary={summary} mode={mode} />
+            {filter.only_cycles && (
+              <CycleList
+                cycles={summary.cycles}
+                active={focused?.id ?? null}
+                loops={focused?.loops ?? []}
+                loop={focused?.loop ?? null}
+                nameOf={(id) => city.current?.buildings.get(id)?.name ?? id}
+                onCycle={pickCycle}
+                onLoop={(loop) => {
+                  setSelection(NOTHING);
+                  clearPath();
+                  setCycle(cycle && { ...cycle, loop });
+                }}
+              />
+            )}
+            {!source && inspector}
+            <PathBanner
+              anchorName={anchor?.name ?? null}
+              path={path?.info ?? null}
+              onClear={clearPath}
+            />
+            <Tooltip hover={tooltipHover(selection, hover)} />
+            <Timeline
+              summary={summary}
+              day={timelineDay}
+              onChange={setTimelineDay}
+            />
+            {(loader.busy || !summary.refined) && (
+              <div className="absolute bottom-16 left-1/2 z-40 -translate-x-1/2 rounded border border-gray-700 bg-gray-900/95 px-3 py-1.5 text-xs text-gray-300">
+                {loader.status}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {summary && !loader.error && source && (
+        <SourceDock
+          target={source}
+          repoUrl={repoUrl}
+          commit={loader.commit}
+          reload={cityLoads}
+          spans={spanIndex.get(source.file)}
+          selected={selection.type === "Building" ? selection.data : null}
+          colorOf={colorOf}
+          details={inspector}
+          onOpen={setSource}
+          onSelect={pickInDock}
+          onPreview={setPreview}
+          onRefetch={() => void loader.regenerate("city")}
+          onFolder={openFolder}
+          onClose={closeSource}
+        />
       )}
 
       {(!summary || loader.error) && (

@@ -228,6 +228,7 @@ func parseFile(parser *sitter.Parser, l lang.Language, fullPath, relPath string)
 		out.structs = append(out.structs, RawStruct{
 			Name: t.Name, Namespace: ns, SourceFile: relPath,
 			Fields: t.Fields, FieldTypes: t.FieldTypes, LinesOfCode: t.LOC,
+			StartLine: t.StartLine, EndLine: t.EndLine,
 		})
 	}
 	for _, f := range facts.Funcs {
@@ -235,7 +236,7 @@ func parseFile(parser *sitter.Parser, l lang.Language, fullPath, relPath string)
 			Name: f.Name, Namespace: ns, Receiver: f.Receiver, SourceFile: relPath,
 			Signature: f.Signature, ReturnType: f.ReturnType, ParamTypes: f.ParamTypes,
 			TypesUsed: f.TypesUsed, Calls: f.Calls, Complexity: f.Complexity,
-			LinesOfCode: f.LOC,
+			LinesOfCode: f.LOC, StartLine: f.StartLine, EndLine: f.EndLine,
 		})
 	}
 	return out, nil

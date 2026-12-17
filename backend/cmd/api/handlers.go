@@ -296,7 +296,7 @@ func (s *server) handleExplain(w http.ResponseWriter, r *http.Request) {
 	if _, clonePath, ok := db.FindClone(repoURL, commit); ok {
 		source = analyzer.ExtractSymbolSource(
 			filepath.Join(clonePath, building.SourceFile),
-			append([]string{building.Name}, building.Methods...),
+			append([]string{building.Name}, building.FunctionNames()...),
 		)
 	}
 

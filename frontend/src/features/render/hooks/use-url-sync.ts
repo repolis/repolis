@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { camera_state } from "@/wasm/engine";
 
-import type { FilterState } from "../types";
+import type { FilterState, SourceTarget } from "../types";
 import { encodeView } from "../utils/url-state";
 
 export function useUrlSync(
@@ -12,6 +12,7 @@ export function useUrlSync(
   selected: string | null,
   timeline: number | null,
   scope: string | null,
+  source: SourceTarget | null,
 ) {
   useEffect(() => {
     if (!active) return;
@@ -19,12 +20,21 @@ export function useUrlSync(
       const base = window.location.pathname + window.location.search;
       const camera = camera_state() || null;
       const next =
-        base + encodeView({ mode, filter, selected, timeline, camera, scope });
+        base +
+        encodeView({
+          mode,
+          filter,
+          selected,
+          timeline,
+          camera,
+          scope,
+          source,
+        });
       if (next !== base + window.location.hash)
         window.history.replaceState(null, "", next);
     };
     write();
     const id = window.setInterval(write, 700);
     return () => window.clearInterval(id);
-  }, [active, mode, filter, selected, timeline, scope]);
+  }, [active, mode, filter, selected, timeline, scope, source]);
 }

@@ -1,12 +1,13 @@
 import { useState } from "react";
 
+import { SourcePath } from "../../../components/source-path";
 import type { BuildingInfo } from "../../../types";
 import { TYPOLOGY_COLORS } from "../../../utils/colors";
+import { functionNames } from "../../../utils/spans";
 import { Chips } from "./chips";
 import { FileGroups } from "./file-groups";
 import { Metric } from "./metric";
 import { Section } from "./section";
-import { SourcePath } from "./source-path";
 
 function formatAge(days: number): string {
   if (days <= 0) return "unknown";
@@ -23,6 +24,7 @@ interface Props {
   onAnchor: (id: string) => void;
   onPath: (id: string) => void;
   onFolder: (path: string) => void;
+  onSource: () => void;
   anchorId: string | null;
 }
 
@@ -35,11 +37,13 @@ export function BuildingInspector({
   onAnchor,
   onPath,
   onFolder,
+  onSource,
   anchorId,
 }: Props) {
   const [explanation, setExplanation] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const functions = functionNames(info.spans);
 
   // The larger model runs only here; nothing in the render path waits on it.
   async function explain() {
@@ -104,7 +108,18 @@ export function BuildingInspector({
           {info.name}
         </div>
         {info.source_file && (
-          <SourcePath file={info.source_file} onFolder={onFolder} />
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <SourcePath file={info.source_file} onFolder={onFolder} />
+            </div>
+            <button
+              onClick={onSource}
+              className="shrink-0 text-[11px] text-sky-300 hover:underline"
+              title="Read this building's code next to the city"
+            >
+              source
+            </button>
+          </div>
         )}
         <div className="mt-1 text-gray-400">
           District: <span className="text-gray-200">{info.district_name}</span>
@@ -205,9 +220,9 @@ export function BuildingInspector({
         )}
       </Section>
 
-      {info.methods.length > 0 && (
-        <Section title={`Functions (${info.methods.length})`}>
-          <Chips items={info.methods} limit={12} />
+      {functions.length > 0 && (
+        <Section title={`Functions (${functions.length})`}>
+          <Chips items={functions} limit={12} />
         </Section>
       )}
       {info.fields.length > 0 && (

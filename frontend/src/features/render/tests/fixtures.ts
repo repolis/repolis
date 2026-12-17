@@ -1,4 +1,4 @@
-import type { BuildingInfo } from "../types";
+import type { BuildingInfo, Span } from "../types";
 
 export const widget = {
   name: "Widget",
@@ -50,3 +50,25 @@ export const repoFiles = [
   inFile("Config", "src/config.go"),
   inFile("main", "main.go"),
 ];
+
+export const span = (
+  kind: Span["kind"],
+  name: string,
+  file: string,
+  start_line = 1,
+  end_line = 2,
+): Span => ({ kind, name, file, start_line, end_line, complexity: 1 });
+
+export const rect = {
+  ...inFile("Rect", "widget.h"),
+  spans: [
+    span("function", "rect_make", "widget.c", 28, 32),
+    span("type", "Rect", "widget.h", 12, 15),
+  ],
+} as BuildingInfo;
+
+export const widgetModule = {
+  ...inFile("widget.c", "widget.c"),
+  kind: "module",
+  spans: [span("function", "clamp", "widget.c", 35, 39)],
+} as BuildingInfo;

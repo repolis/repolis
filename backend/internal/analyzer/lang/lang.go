@@ -35,6 +35,8 @@ type TypeDef struct {
 	FieldTypes []string
 	LOC        int
 	Start, End uint // byte range, for quoting source
+	StartLine  int
+	EndLine    int
 }
 
 type FuncDef struct {
@@ -49,6 +51,8 @@ type FuncDef struct {
 	LOC        int
 	Complexity int // McCabe: one plus the number of decision points
 	Start, End uint
+	StartLine  int
+	EndLine    int
 }
 
 type FileFacts struct {
@@ -127,6 +131,9 @@ func Lines(n *sitter.Node) int {
 	return int(n.EndPosition().Row-n.StartPosition().Row) + 1
 }
 
+func firstLine(n *sitter.Node) int { return int(n.StartPosition().Row) + 1 }
+func lastLine(n *sitter.Node) int  { return int(n.EndPosition().Row) + 1 }
+
 func Collapse(s string) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(s, "\n", " ")), " ")
 }
@@ -177,6 +184,7 @@ func newType(n *sitter.Node, name string, fields, types []string) *TypeDef {
 	return &TypeDef{
 		Name: name, Fields: fields, FieldTypes: types, LOC: Lines(n),
 		Start: n.StartByte(), End: n.EndByte(),
+		StartLine: firstLine(n), EndLine: lastLine(n),
 	}
 }
 
@@ -185,6 +193,7 @@ func newFunc(n, params *sitter.Node, src []byte, name, receiver string, paramTyp
 	fn := &FuncDef{
 		Name: name, Receiver: receiver, LOC: Lines(n),
 		Start: n.StartByte(), End: n.EndByte(),
+		StartLine: firstLine(n), EndLine: lastLine(n),
 	}
 	if params != nil {
 		fn.Signature = Collapse(Text(params, src))

@@ -1,5 +1,7 @@
 package models
 
+import "slices"
+
 // A concrete type, or a "module" standing in for a file's free functions.
 type Building struct {
 	// "<source_file>::<name>". Edges reference buildings by ID, never by Name:
@@ -15,8 +17,8 @@ type Building struct {
 	NumFields   int      `json:"num_fields"`
 	NumMethods  int      `json:"num_methods"`
 	Fields      []string `json:"fields"`
-	Methods     []string `json:"methods"`
 	LinesOfCode int      `json:"lines_of_code"`
+	Spans       []Span   `json:"spans"`
 
 	// Cyclomatic complexity: worst single function, and the total.
 	MaxComplexity int `json:"max_complexity"`
@@ -46,6 +48,33 @@ type Building struct {
 	// How the methods were attributed: syntax | rule | llm | none. Shown in
 	// the inspector so inferred data is never mistaken for fact.
 	AssocSource string `json:"assoc_source"`
+}
+
+// One definition of a building's code. A building's functions can sit in other
+// files than its type (Go methods, Rust impls, C functions placed by the ladder).
+type Span struct {
+	Kind       string `json:"kind"`
+	Name       string `json:"name"`
+	File       string `json:"file"`
+	StartLine  int    `json:"start_line"`
+	EndLine    int    `json:"end_line"`
+	Complexity int    `json:"complexity"`
+}
+
+const (
+	SpanType     = "type"
+	SpanFunction = "function"
+)
+
+func (b Building) FunctionNames() []string {
+	names := []string{}
+	for _, s := range b.Spans {
+		if s.Kind == SpanFunction {
+			names = append(names, s.Name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 // Not a directory, though directories weight the clustering.

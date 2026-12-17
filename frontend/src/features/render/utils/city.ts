@@ -139,7 +139,6 @@ export function buildCity(raw: RawCity): City {
       const info = {
         ...b,
         fields: b.fields ?? [],
-        methods: b.methods ?? [],
         district_name: d.name,
         typology: d.typology,
         calls: refsOf(callees.get(b.id)),

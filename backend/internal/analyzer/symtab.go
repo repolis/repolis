@@ -16,6 +16,8 @@ type TypeEntry struct {
 	Fields     []string
 	FieldTypes []string
 	LOC        int
+	StartLine  int
+	EndLine    int
 }
 
 type SymbolTable struct {
@@ -100,6 +102,8 @@ func BuildSymbolTable(raw *RawExtraction) *SymbolTable {
 				st.Types[idx].Fields = s.Fields
 				st.Types[idx].FieldTypes = s.FieldTypes
 				st.Types[idx].LOC = s.LinesOfCode
+				st.Types[idx].StartLine = s.StartLine
+				st.Types[idx].EndLine = s.EndLine
 			}
 			continue
 		}
@@ -108,6 +112,7 @@ func BuildSymbolTable(raw *RawExtraction) *SymbolTable {
 			ID: id, Name: s.Name, Namespace: s.Namespace,
 			SourceFile: s.SourceFile, Dir: dirOf(s.SourceFile),
 			Fields: s.Fields, FieldTypes: s.FieldTypes, LOC: s.LinesOfCode,
+			StartLine: s.StartLine, EndLine: s.EndLine,
 		})
 	}
 	st.normNames = make([]string, len(st.Types))
