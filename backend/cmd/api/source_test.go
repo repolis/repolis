@@ -34,9 +34,13 @@ func TestReadInCloneRefusesSymlinksOutOfTheClone(t *testing.T) {
 
 func TestCityHasFileOnlyForFilesWithCode(t *testing.T) {
 	city := &models.CityMap{Districts: []models.District{{Buildings: []models.Building{{
-		Spans: []models.Span{{Kind: models.SpanFunction, Name: "rect_make", File: "widget.c"}},
+		SourceFile: "widget.h",
+		Spans: []models.Span{
+			{Kind: models.SpanType, Name: "Rect"},
+			{Kind: models.SpanFunction, Name: "rect_make", File: "widget.c"},
+		},
 	}}}}}
-	for path, want := range map[string]bool{"widget.c": true, "go.mod": false, "": false} {
+	for path, want := range map[string]bool{"widget.h": true, "widget.c": true, "go.mod": false, "": false} {
 		if got := cityHasFile(city, path); got != want {
 			t.Errorf("cityHasFile(%q) = %v, want %v", path, got, want)
 		}

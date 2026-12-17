@@ -230,7 +230,7 @@ func TestSpansFollowFunctionsIntoOtherFiles(t *testing.T) {
 
 	want := []models.Span{
 		{Kind: "function", Name: "rect_make", File: "widget.c", StartLine: 28, EndLine: 32, Complexity: 1},
-		{Kind: "type", Name: "Rect", File: "widget.h", StartLine: 12, EndLine: 15},
+		{Kind: "type", Name: "Rect", StartLine: 12, EndLine: 15},
 	}
 	if !slices.Equal(rect.Spans, want) {
 		t.Errorf("Rect spans = %+v, want %+v", rect.Spans, want)

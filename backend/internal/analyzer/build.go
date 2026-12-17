@@ -128,7 +128,7 @@ func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable, ownerOf map[string
 			NumFields: len(t.Fields), NumMethods: o.functions,
 			Fields:      nonNil(t.Fields),
 			LinesOfCode: t.LOC, AssocSource: src,
-			Spans:         sortedSpans(append(o.spans, typeSpan(t))),
+			Spans:         spansOf(append(o.spans, typeSpan(t)), t.SourceFile),
 			Language:      fileOf(t.SourceFile).Language,
 			MaxComplexity: o.maxComplexity, SumComplexity: o.sumComplexity,
 		})
@@ -158,7 +158,7 @@ func (d *Draft) assemble(raw *RawExtraction, st *SymbolTable, ownerOf map[string
 			NumFields: file.FileScopeVars, NumMethods: moduleFuncs[f],
 			Fields:      []string{},
 			LinesOfCode: file.LinesOfCode, AssocSource: SourceRule,
-			Spans:         sortedSpans(o.spans),
+			Spans:         spansOf(o.spans, f),
 			Language:      file.Language,
 			MaxComplexity: o.maxComplexity, SumComplexity: o.sumComplexity,
 		})
@@ -181,14 +181,23 @@ func functionSpan(fn *RawFunction) models.Span {
 	}
 }
 
-func sortedSpans(spans []models.Span) []models.Span {
+func spansOf(spans []models.Span, ownFile string) []models.Span {
+	sortSpans(spans)
+	for i := range spans {
+		if spans[i].File == ownFile {
+			spans[i].File = ""
+		}
+	}
+	return spans
+}
+
+func sortSpans(spans []models.Span) {
 	slices.SortFunc(spans, func(a, b models.Span) int {
 		if c := strings.Compare(a.File, b.File); c != 0 {
 			return c
 		}
 		return a.StartLine - b.StartLine
 	})
-	return spans
 }
 
 func nonNil(s []string) []string {

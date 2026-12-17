@@ -52,19 +52,28 @@ type Building struct {
 
 // One definition of a building's code. A building's functions can sit in other
 // files than its type (Go methods, Rust impls, C functions placed by the ladder).
+// File is empty when it is the building's SourceFile (most spans), to keep the
+// city JSON small.
 type Span struct {
 	Kind       string `json:"kind"`
 	Name       string `json:"name"`
-	File       string `json:"file"`
+	File       string `json:"file,omitempty"`
 	StartLine  int    `json:"start_line"`
 	EndLine    int    `json:"end_line"`
-	Complexity int    `json:"complexity"`
+	Complexity int    `json:"complexity,omitempty"`
 }
 
 const (
 	SpanType     = "type"
 	SpanFunction = "function"
 )
+
+func (b Building) FileOf(s Span) string {
+	if s.File == "" {
+		return b.SourceFile
+	}
+	return s.File
+}
 
 func (b Building) FunctionNames() []string {
 	names := []string{}

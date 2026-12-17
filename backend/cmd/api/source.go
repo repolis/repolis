@@ -72,7 +72,7 @@ func cityHasFile(city *models.CityMap, path string) bool {
 	for _, d := range city.Districts {
 		for _, b := range d.Buildings {
 			for _, s := range b.Spans {
-				if s.File == path {
+				if b.FileOf(s) == path {
 					return true
 				}
 			}

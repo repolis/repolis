@@ -15,6 +15,17 @@ const building = (id: string) => ({
   num_methods: 1,
   num_fields: 1,
   lines_of_code: 10,
+  spans: [
+    { kind: "type", name: id, start_line: 1, end_line: 4 },
+    {
+      kind: "function",
+      name: `${id}_free`,
+      file: "other.c",
+      start_line: 9,
+      end_line: 12,
+      complexity: 3,
+    },
+  ],
 });
 
 const edge = (source: string, target: string, weight: number) => ({
@@ -37,6 +48,27 @@ const raw = {
 
 describe("city", () => {
   const city = buildCity(raw);
+
+  it("fills in the span file and complexity the JSON leaves out", () => {
+    expect(city.buildings.get("c1")?.spans).toEqual([
+      {
+        kind: "type",
+        name: "c1",
+        file: "c1.c",
+        start_line: 1,
+        end_line: 4,
+        complexity: 0,
+      },
+      {
+        kind: "function",
+        name: "c1_free",
+        file: "other.c",
+        start_line: 9,
+        end_line: 12,
+        complexity: 3,
+      },
+    ]);
+  });
 
   it("finds a link from either end", () => {
     expect(linkBetween(city, "c2", "c1")).toBe(linkBetween(city, "c1", "c2"));
