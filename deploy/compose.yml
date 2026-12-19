@@ -1,0 +1,40 @@
+# Self-hosted behind a Cloudflare Tunnel, so no ports are published.
+# Images come from CI (publish job in .github/workflows/ci.yml).
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+    depends_on:
+      - frontend
+    logging: &logs
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  frontend:
+    image: ghcr.io/repolis/repolis-web:main
+    restart: unless-stopped
+    depends_on:
+      - backend
+    logging: *logs
+
+  backend:
+    image: ghcr.io/repolis/repolis-backend:main
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - APP_ENV=production
+      - DB_PATH=/app/data/sqlite.db
+      - CLONE_DIR=/app/data/clones
+    volumes:
+      - repolis-data:/app/data
+    # The host is a laptop that is also used for other work.
+    cpus: 2
+    mem_limit: 4g
+    logging: *logs
+
+volumes:
+  repolis-data:
