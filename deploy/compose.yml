@@ -1,5 +1,3 @@
-# Self-hosted behind a Cloudflare Tunnel, so no ports are published.
-# Images come from CI (publish job in .github/workflows/ci.yml).
 services:
   tunnel:
     image: cloudflare/cloudflared:latest

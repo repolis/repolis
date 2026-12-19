@@ -1,6 +1,4 @@
 #!/bin/sh
-# Run from cron on the host: pulls the images CI published for main and
-# restarts whatever changed. Prints only when something was updated.
 set -eu
 cd "$(dirname "$0")"
 

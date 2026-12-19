@@ -114,8 +114,7 @@ jobs:
           path: frontend/dist
           retention-days: 1
 
-  # Images for repolis.dev. The host pulls them itself (deploy/update.sh), so
-  # nothing here needs access to it.
+  # Images for repolis.dev
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [backend, engine, frontend]
