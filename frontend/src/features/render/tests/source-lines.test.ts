@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   complexStarts,
+  entryAt,
   HIGH_COMPLEXITY,
   lineOwners,
+  lineRanges,
   outlineOf,
   spansByFile,
+  widestLine,
 } from "../utils/source-lines";
 import { inFile, rect, span, widgetModule } from "./fixtures";
 
@@ -63,8 +66,8 @@ describe("outlineOf", () => {
       spansByFile([rect, widgetModule]).get("widget.c")!,
     );
     expect(outline).toEqual([
-      { line: 28, label: "Rect.rect_make" },
-      { line: 35, label: "clamp" },
+      { line: 28, label: "Rect.rect_make", kind: "function", complexity: 1 },
+      { line: 35, label: "clamp", kind: "function", complexity: 1 },
     ]);
   });
 });
@@ -81,5 +84,41 @@ describe("complexStarts", () => {
     };
     const owned = [hot, calm].map((s) => ({ building: rect, span: s }));
     expect([...complexStarts(owned)]).toEqual([[5, HIGH_COMPLEXITY]]);
+  });
+});
+
+describe("entryAt", () => {
+  const outline = outlineOf(spansByFile([rect, widgetModule]).get("widget.c")!);
+
+  it("names the last definition that starts at or above the line", () => {
+    expect(entryAt(outline, 28)?.label).toBe("Rect.rect_make");
+    expect(entryAt(outline, 34)?.label).toBe("Rect.rect_make");
+    expect(entryAt(outline, 90)?.label).toBe("clamp");
+  });
+
+  it("names nothing above the first definition", () => {
+    expect(entryAt(outline, 27)).toBeNull();
+  });
+});
+
+describe("lineRanges", () => {
+  it("covers every line once, with a shorter last range", () => {
+    expect(lineRanges(5, 2)).toEqual([
+      { start: 0, end: 2 },
+      { start: 2, end: 4 },
+      { start: 4, end: 5 },
+    ]);
+    expect(lineRanges(0, 2)).toEqual([]);
+  });
+});
+
+describe("widestLine", () => {
+  it("counts a tab up to the next tab stop, across segments", () => {
+    const line = [{ text: "ab" }, { text: "\tcd" }];
+    expect(widestLine([[{ text: "abc" }], line])).toBe(6);
+  });
+
+  it("is zero for an empty file", () => {
+    expect(widestLine([])).toBe(0);
   });
 });
