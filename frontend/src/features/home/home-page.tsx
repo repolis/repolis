@@ -5,6 +5,7 @@ import { Logo } from "@/shared/ui/logo";
 
 import { HeroTitle } from "./components/hero-title";
 import { HomeScene } from "./components/home-scene";
+import { RecentCities } from "./components/recent-cities";
 import { RepoForm } from "./components/repo-form";
 
 export default function HomePage() {
@@ -17,6 +18,7 @@ export default function HomePage() {
       <main className="relative flex flex-1 flex-col items-center justify-center px-5 pt-10 pb-24 md:pb-14.5">
         <HeroTitle />
         <RepoForm />
+        <RecentCities />
       </main>
       <footer className="relative flex justify-center pb-10 md:pb-12.5">
         <ButtonLink
