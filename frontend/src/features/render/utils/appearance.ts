@@ -124,3 +124,11 @@ export function computeAppearance(city: City, v: View) {
   );
   return { colors, states, grounds, links };
 }
+
+// The engine builds the see-through material when a building first wears it,
+// and that freezes the page for half a second. Better under the loader.
+export function rehearsed(states: Uint8Array): Uint8Array {
+  const withFaded = states.slice();
+  withFaded[0] = FADED;
+  return withFaded;
+}

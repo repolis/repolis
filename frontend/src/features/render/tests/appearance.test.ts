@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeAppearance } from "../utils/appearance";
+import { computeAppearance, rehearsed } from "../utils/appearance";
 import type { City } from "../utils/city";
 import { EMPTY_FILTER } from "../utils/filter";
 import { SCALES, undirectedGraph, widget } from "./fixtures";
@@ -58,5 +58,17 @@ describe("selected bundle", () => {
     });
     expect([...states]).toEqual([2, 1, 2]);
     expect([...links]).toEqual([0, 2]);
+  });
+});
+
+describe("rehearsed", () => {
+  it("fades one building and leaves the real states alone", () => {
+    const states = new Uint8Array([0, 1, 2]);
+    expect([...rehearsed(states)]).toEqual([3, 1, 2]);
+    expect([...states]).toEqual([0, 1, 2]);
+  });
+
+  it("copes with an empty city", () => {
+    expect([...rehearsed(new Uint8Array())]).toEqual([]);
   });
 });

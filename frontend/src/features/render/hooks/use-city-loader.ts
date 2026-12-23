@@ -1,23 +1,15 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { claimPage } from "@/shared/city-page";
 import init from "@/wasm/engine";
 
 import type { RawCity } from "../utils/city";
-
-const STAGE_LABELS: Record<string, string> = {
-  cloning: "Cloning repository",
-  parsing: "Parsing source",
-  history: "Reading git history",
-  linking: "Linking call graph",
-  associating: "Resolving ambiguous functions",
-  naming: "Naming districts",
-};
+import { stageNamed, type LoadStage } from "../utils/load-stages";
 
 interface StreamMessage {
   type: "stage" | "city" | "error" | "done";
-  stage?: { name: string; done: number; total: number };
+  stage?: LoadStage;
   city?: RawCity;
-  refined?: boolean;
   error?: string;
 }
 
@@ -29,28 +21,35 @@ function isEngineAlreadyRunning(error: unknown): boolean {
   );
 }
 
+let engine: Promise<boolean> | null = null;
+
+function startEngine(): Promise<boolean> {
+  engine ??= init().then(() => true, isEngineAlreadyRunning);
+  return engine;
+}
+
 export function useCityLoader(
   repoUrl: string,
   pinned: string | null,
   onCity: (raw: RawCity) => void,
 ) {
-  const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState<string | null>("");
   const [commit, setCommit] = useState(pinned);
-  const [status, setStatus] = useState("Booting engine...");
+  const [stage, setStage] = useState(stageNamed("engine"));
   const [error, setError] = useState<string | null>(null);
   const source = useRef<EventSource | null>(null);
 
   const fail = (message: string) => {
     setError(message);
-    setBusy(false);
+    setRunning(null);
     source.current?.close();
   };
 
-  async function load(refresh = "") {
-    source.current?.close();
-    setBusy(true);
-    setError(null);
-    setStatus(refresh ? "Regenerating..." : "Contacting server...");
+  async function show(raw: RawCity) {
+    if (await startEngine()) onCity(raw);
+  }
+
+  async function load(refresh: string) {
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -63,36 +62,29 @@ export function useCityLoader(
       if (data.commit) setCommit(data.commit);
 
       if (data.cityData) {
-        onCity(data.cityData);
-        return setBusy(false);
+        await show(data.cityData);
+        return setRunning(null);
       }
       if (!data.job_id) return fail("Server did not start an analysis");
 
+      setStage(stageNamed("cloning"));
       // The deterministic draft arrives over SSE in seconds; the LLM pass replaces it later.
       const src = new EventSource(`/api/jobs/${data.job_id}/events`, {
         withCredentials: true,
       });
       source.current = src;
-      src.onerror = () => {
-        setBusy(false);
-        src.close();
-      };
+      src.onerror = () => fail("Lost the connection to the server");
       src.onmessage = (ev) => {
         const msg: StreamMessage = JSON.parse(ev.data);
         if (msg.type === "stage" && msg.stage) {
-          const label = STAGE_LABELS[msg.stage.name] ?? msg.stage.name;
-          setStatus(
-            msg.stage.total > 0
-              ? `${label} ${msg.stage.done}/${msg.stage.total}`
-              : `${label}...`,
-          );
+          setStage(msg.stage);
         } else if (msg.type === "city" && msg.city) {
-          onCity(msg.city);
-          setStatus(msg.refined ? "Done" : "Refining with the model...");
+          void show(msg.city);
+          setStage(stageNamed("refining"));
         } else if (msg.type === "error") {
           fail(msg.error ?? "Analysis failed");
         } else if (msg.type === "done") {
-          setBusy(false);
+          setRunning(null);
           src.close();
         }
       };
@@ -100,30 +92,41 @@ export function useCityLoader(
       fail("Could not reach the server");
     }
   }
-  const start = useEffectEvent(() => void load());
+
+  async function regenerate(refresh: string) {
+    source.current?.close();
+    setRunning(refresh);
+    setError(null);
+    setStage(stageNamed("server"));
+    await load(refresh);
+  }
+
+  const start = useEffectEvent(() => void load(""));
+  const engineAnswered = useEffectEvent((works: boolean) => {
+    if (!works)
+      return fail(
+        "The 3D engine failed to start. Your browser may not support WebGPU.",
+      );
+    setStage((now) => (now.name === "engine" ? stageNamed("server") : now));
+  });
 
   useEffect(() => {
-    let cancelled = false;
-    async function startEngine() {
-      try {
-        await init();
-      } catch (e) {
-        if (!isEngineAlreadyRunning(e)) {
-          if (!cancelled)
-            setError(
-              "The 3D engine failed to start. Your browser may not support WebGPU.",
-            );
-          return;
-        }
-      }
-      if (!cancelled) start();
+    async function openCity() {
+      start();
+      engineAnswered(await startEngine());
     }
-    void startEngine();
-    return () => {
-      cancelled = true;
-      source.current?.close();
-    };
+    claimPage(window.location.pathname);
+    void openCity();
+    return () => source.current?.close();
   }, [repoUrl]);
 
-  return { busy, status, error, commit, regenerate: load };
+  return {
+    busy: running !== null,
+    running,
+    stage,
+    error,
+    commit,
+    regenerate,
+    dismissError: () => setError(null),
+  };
 }
