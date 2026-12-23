@@ -18,13 +18,13 @@ interface Props {
 
 export function SourcePath({ file, onFolder }: Props) {
   return (
-    <div className="font-mono text-[11px] break-all text-gray-400">
+    <div className="font-code text-[11px] break-all text-white/70">
       {segments(file).map((s, i) => (
         <span key={s.path}>
           {i > 0 && "/"}
           <button
             onClick={() => onFolder(s.path)}
-            className="hover:text-sky-300 hover:underline"
+            className="hover:text-sky-light hover:underline"
             title={`Focus ${s.path} in the file tree`}
           >
             {s.name}

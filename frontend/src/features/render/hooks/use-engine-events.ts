@@ -2,14 +2,16 @@ import { useEffect, useEffectEvent } from "react";
 
 import type { EngineTarget } from "../utils/city";
 
-export function useEngineEvents(handlers: {
-  hover: (target: EngineTarget) => void;
-  select: (target: EngineTarget) => void;
-  city: () => void;
-}) {
-  const hover = useEffectEvent(handlers.hover);
-  const select = useEffectEvent(handlers.select);
-  const city = useEffectEvent(handlers.city);
+interface Handlers {
+  hover?: (target: EngineTarget) => void;
+  select?: (target: EngineTarget) => void;
+  city?: () => void;
+}
+
+export function useEngineEvents(handlers: Handlers) {
+  const hover = useEffectEvent((t: EngineTarget) => handlers.hover?.(t));
+  const select = useEffectEvent((t: EngineTarget) => handlers.select?.(t));
+  const city = useEffectEvent(() => handlers.city?.());
 
   useEffect(() => {
     const target = (e: Event) => (e as CustomEvent<EngineTarget>).detail;

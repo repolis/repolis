@@ -1,10 +1,14 @@
-export function Spinner() {
+interface Props {
+  className?: string;
+}
+
+export function Spinner({ className = "size-5" }: Props) {
   return (
     <svg
       viewBox="0 0 20 20"
       fill="none"
       aria-hidden
-      className="size-5 animate-spin"
+      className={`animate-spin ${className}`}
     >
       <circle
         cx="10"
