@@ -1,7 +1,7 @@
+import { Section } from "../../../components/section";
 import type { BuildingRef, LinkSide } from "../../../types";
 import { unlistedCalls } from "../../../utils/links";
 import { Chips } from "./chips";
-import { Section } from "./section";
 
 function filesLine(from: BuildingRef, to: BuildingRef): string {
   if (from.file === to.file) return `both in ${from.file}`;
@@ -25,21 +25,21 @@ export function LinkSideDetail({ from, to, side }: Props) {
     <>
       {side.callCount > 0 && (
         <Section title={`${from.name} calls ${to.name} (${side.callCount})`}>
-          <div className="flex flex-col gap-0.5 font-mono text-[10px]">
+          <div className="font-code flex flex-col gap-0.5 text-[11px]">
             {side.calls.map((c) => (
               <div
                 key={`${c.from}->${c.to}`}
-                className="flex min-w-0 items-center gap-1.5 rounded bg-gray-800/60 px-1.5 py-0.5"
+                className="bg-paper/10 flex min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5"
               >
-                <span className="truncate text-gray-200" title={c.from}>
+                <span className="truncate text-white" title={c.from}>
                   {c.from}()
                 </span>
-                <span className="shrink-0 text-gray-500">{"->"}</span>
-                <span className="truncate text-gray-200" title={c.to}>
+                <span className="shrink-0 text-white/55">{"->"}</span>
+                <span className="truncate text-white" title={c.to}>
                   {c.to}()
                 </span>
                 {c.count > 1 && (
-                  <span className="ml-auto shrink-0 text-gray-500">
+                  <span className="ml-auto shrink-0 text-white/55">
                     x{c.count}
                   </span>
                 )}
@@ -47,11 +47,11 @@ export function LinkSideDetail({ from, to, side }: Props) {
             ))}
           </div>
           {unlisted > 0 && (
-            <div className="text-[10px] text-gray-500">
+            <div className="text-[11px] text-white/55">
               and {unlisted} more call{unlisted === 1 ? "" : "s"} not listed
             </div>
           )}
-          <div className="font-mono text-[10px] break-all text-gray-500">
+          <div className="font-code text-[11px] break-all text-white/55">
             {filesLine(from, to)}
           </div>
         </Section>

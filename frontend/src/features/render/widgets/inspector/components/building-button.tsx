@@ -10,7 +10,7 @@ export function BuildingButton({ building, onPick }: Props) {
     <button
       onClick={() => onPick(building.id)}
       title={`${building.file}\nClick to fly there`}
-      className="max-w-full rounded bg-gray-800 px-1.5 py-0.5 break-all hover:bg-gray-700"
+      className="bg-paper/10 hover:bg-paper/20 max-w-full rounded px-1.5 py-0.5 break-all"
     >
       {building.name}
     </button>

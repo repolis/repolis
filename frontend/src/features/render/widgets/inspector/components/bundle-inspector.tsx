@@ -1,10 +1,10 @@
 import { useState } from "react";
 
+import { Section } from "../../../components/section";
 import type { BundleInfo } from "../../../types";
 import { bundleArrow, bundleSummary } from "../../../utils/bundles";
 import { linkKey } from "../../../utils/links";
 import { LinkRow } from "./link-row";
-import { Section } from "./section";
 
 const LINKS_SHOWN = 12;
 
@@ -19,14 +19,14 @@ export function BundleInspector({ info, onLink }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="min-w-0 border-b border-gray-700 pr-5 pb-2">
-        <div className="text-[11px] text-gray-400">Between districts</div>
+      <div className="border-paper/20 min-w-0 border-b pr-5 pb-2">
+        <div className="text-[11px] text-white/70">Between districts</div>
         <div className="mt-1 text-sm font-bold break-words text-white">
           {info.a.name}{" "}
-          <span className="font-normal text-gray-400">{bundleArrow(info)}</span>{" "}
+          <span className="font-normal text-white/70">{bundleArrow(info)}</span>{" "}
           {info.b.name}
         </div>
-        <div className="mt-1 text-gray-400">{bundleSummary(info)}</div>
+        <div className="mt-1 text-white/70">{bundleSummary(info)}</div>
       </div>
 
       <Section title="Links, strongest first">
@@ -42,14 +42,14 @@ export function BundleInspector({ info, onLink }: Props) {
         {info.links.length > LINKS_SHOWN && (
           <button
             onClick={() => setExpanded(!expanded)}
-            className="self-start text-[10px] text-gray-500 hover:text-gray-300"
+            className="self-start text-[11px] text-white/55 hover:text-white"
           >
             {expanded
               ? "show less"
               : `+${info.links.length - LINKS_SHOWN} more links`}
           </button>
         )}
-        <div className="text-[10px] text-gray-500">
+        <div className="text-[11px] text-white/55">
           Click a link to see its calls. Zoom in to see each arc.
         </div>
       </Section>
