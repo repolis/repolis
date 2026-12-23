@@ -1,9 +1,9 @@
+import { BuildingChips } from "../../../components/building-chips";
+import { Section } from "../../../components/section";
 import type { DistrictInfo } from "../../../types";
 import { TYPOLOGY_COLORS } from "../../../utils/colors";
-import { BuildingChips } from "./building-chips";
 import { Chips } from "./chips";
 import { Metric } from "./metric";
-import { Section } from "./section";
 
 interface Props {
   info: DistrictInfo;
@@ -13,8 +13,8 @@ interface Props {
 export function DistrictInspector({ info, onPick }: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="min-w-0 border-b border-gray-700 pr-5 pb-2">
-        <div className="flex items-center gap-2 text-[11px] text-gray-400">
+      <div className="border-paper/20 min-w-0 border-b pr-5 pb-2">
+        <div className="flex items-center gap-2 text-[11px] text-white/70">
           <span
             className="inline-block h-2 w-2 rounded-sm"
             style={{
@@ -28,7 +28,7 @@ export function DistrictInspector({ info, onPick }: Props) {
           {info.name}
         </div>
         {info.summary && (
-          <div className="mt-1 text-gray-300">{info.summary}</div>
+          <div className="mt-1 text-white/85">{info.summary}</div>
         )}
       </div>
 

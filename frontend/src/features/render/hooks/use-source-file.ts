@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 
 import type { SourceFile } from "../types";
 
@@ -43,15 +43,16 @@ export function useSourceFile(
   commit: string | null,
   file: string,
   reload: number,
-): SourceState {
-  const key = commit ? `${commit}|${file}|${reload}` : null;
+): { source: SourceState; retry: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const key = commit ? `${commit}|${file}|${reload}|${attempt}` : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
     if (!key || !commit) return;
     const controller = new AbortController();
     fetchSource(repoUrl, commit, file, controller.signal)
-      .then((state) => setLoaded({ key, state }))
+      .then((state) => startTransition(() => setLoaded({ key, state })))
       .catch(() => {
         if (controller.signal.aborted) return;
         setLoaded({
@@ -66,6 +67,8 @@ export function useSourceFile(
     return () => controller.abort();
   }, [key, repoUrl, commit, file]);
 
-  if (!key || loaded?.key !== key) return LOADING;
-  return loaded.state;
+  return {
+    source: key && loaded?.key === key ? loaded.state : LOADING,
+    retry: () => setAttempt(attempt + 1),
+  };
 }

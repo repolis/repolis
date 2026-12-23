@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { isClaimedByAnother } from "@/shared/city-page";
 import { camera_state } from "@/wasm/engine";
 
 import type { FilterState, SourceTarget } from "../types";
@@ -17,6 +18,7 @@ export function useUrlSync(
   useEffect(() => {
     if (!active) return;
     const write = () => {
+      if (isClaimedByAnother(window.location.pathname)) return;
       const base = window.location.pathname + window.location.search;
       const camera = camera_state() || null;
       const next =

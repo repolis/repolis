@@ -15,9 +15,9 @@ function caret(open: boolean | undefined): string {
 }
 
 function rowColor(active: boolean, faded: boolean): string {
-  if (active) return "bg-gray-700 text-white";
-  if (faded) return "text-gray-600";
-  return "text-gray-300";
+  if (active) return "bg-paper text-panel";
+  if (faded) return "text-white/35 hover:bg-white/10";
+  return "text-white/90 hover:bg-white/10";
 }
 
 interface Props {
@@ -70,16 +70,16 @@ export const TreeRow = memo(function TreeRow({
       data-row={rowId}
       onMouseEnter={() => onPreview(rowId, kind)}
       onFocus={() => onPreview(rowId, kind)}
-      className={`group flex items-center gap-1.5 pr-2 hover:bg-gray-800 ${rowColor(active, faded)} ${marked ? "ring-1 ring-sky-400/70 ring-inset" : ""}`}
+      className={`group flex items-center gap-1.5 rounded-md pr-2 ${rowColor(active, faded)} ${marked ? "ring-sky-light/70 ring-1 ring-inset" : ""}`}
     >
       <button
         onClick={() => onActivate(rowId, kind)}
         title={title}
         aria-expanded={open}
         style={{ paddingLeft: BASE_PADDING_PX + depth * INDENT_PX }}
-        className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5 text-left outline-none focus-visible:bg-gray-800"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-1 text-left outline-none focus-visible:underline"
       >
-        <span className="w-2 shrink-0 text-gray-500" aria-hidden>
+        <span className="w-2 shrink-0 opacity-60" aria-hidden>
           {caret(open)}
         </span>
         {dot && (
@@ -89,9 +89,9 @@ export const TreeRow = memo(function TreeRow({
             aria-hidden
           />
         )}
-        <span className="truncate font-mono">{label}</span>
+        <span className="font-code truncate">{label}</span>
         {detail && (
-          <span className="shrink-0 truncate text-[10px] text-gray-500">
+          <span className="shrink-0 truncate text-[11px] opacity-60">
             {detail}
           </span>
         )}
@@ -103,10 +103,10 @@ export const TreeRow = memo(function TreeRow({
             focused ? "Stop focusing" : "Dim the rest of the city and fly here"
           }
           aria-pressed={focused}
-          className={`shrink-0 text-[10px] ${
+          className={`shrink-0 cursor-pointer text-[11px] ${
             focused
-              ? "text-sky-300"
-              : "text-gray-500 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-gray-200"
+              ? "text-sky-light"
+              : "opacity-0 group-focus-within:opacity-70 group-hover:opacity-70 hover:opacity-100"
           }`}
         >
           focus
@@ -116,14 +116,14 @@ export const TreeRow = memo(function TreeRow({
         <button
           onClick={() => onSource(rowId, kind)}
           title="Read the code next to the city"
-          className="shrink-0 text-[10px] text-gray-500 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-gray-200"
+          className="shrink-0 cursor-pointer text-[11px] opacity-0 group-focus-within:opacity-70 group-hover:opacity-70 hover:opacity-100"
         >
           code
         </button>
       )}
       {spread && <DistrictStrip spread={spread} />}
       {count && (
-        <span className="min-w-10 shrink-0 text-right text-[10px] text-gray-500 tabular-nums">
+        <span className="min-w-10 shrink-0 text-right text-[11px] tabular-nums opacity-60">
           {count}
         </span>
       )}

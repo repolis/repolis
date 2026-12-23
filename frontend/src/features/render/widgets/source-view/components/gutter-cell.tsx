@@ -11,6 +11,7 @@ function ownerTitle(owner: string | null, complexity: number | null): string {
 
 interface Props {
   line: number;
+  marked: boolean;
   stripe: string | null;
   owner: string | null;
   complexity: number | null;
@@ -21,6 +22,7 @@ interface Props {
 
 export const GutterCell = memo(function GutterCell({
   line,
+  marked,
   stripe,
   owner,
   complexity,
@@ -34,21 +36,23 @@ export const GutterCell = memo(function GutterCell({
       style={{ height: LINE_HEIGHT_PX, lineHeight: `${LINE_HEIGHT_PX}px` }}
     >
       <button
+        tabIndex={-1}
         onClick={() => onLine(line)}
         title="Link to this line"
-        className="w-12 shrink-0 pr-2 text-right text-gray-600 select-none hover:text-gray-300"
+        className={`w-12 shrink-0 cursor-pointer pr-2 text-right select-none hover:text-white ${marked ? "text-white" : "text-white/45"}`}
       >
         {line}
       </button>
       <button
+        tabIndex={-1}
         onClick={() => onOwner(line)}
         onMouseEnter={() => onOwnerHover(line)}
         onMouseLeave={() => onOwnerHover(null)}
         disabled={!owner}
         title={ownerTitle(owner, complexity)}
-        className="group flex w-7 shrink-0 justify-end text-[10px] text-amber-400 select-none enabled:cursor-pointer"
+        className="group text-sun flex w-8 shrink-0 justify-end text-[11px] select-none enabled:cursor-pointer"
       >
-        <span className="pr-1">{complexity}</span>
+        <span className="pr-1.5">{complexity}</span>
         <span
           className="w-1 group-enabled:group-hover:w-1.5"
           style={{ background: stripe ?? undefined }}

@@ -1,8 +1,7 @@
 # Design system
 
-The first version of the Repolis design system. Today it is used by the home
-page; the rest of the app keeps its old look until it moves over piece by
-piece. Source of truth for the look is the Figma file (frame "Home - mix").
+The Repolis design system, used by the home page and the city page. Source of
+truth for the look of the home page is the Figma file (frame "Home - mix").
 
 ## Tokens
 
@@ -10,18 +9,21 @@ All tokens live in the `@theme` block of `src/index.css`, so Tailwind turns
 each one into utility classes (`--color-sun` -> `bg-sun`, `text-sun`, ...).
 Do not write raw hex values or pixel shadows in components; add a token.
 
-| Group      | Tokens                                                   | Use                                                |
-| ---------- | -------------------------------------------------------- | -------------------------------------------------- |
-| Fonts      | `display`, `label`, `body`, `code`                       | Titan One, Roboto Condensed, Rubik, JetBrains Mono |
-| Text sizes | `hero`, `logo`, `button`                                 | `hero` is fluid (`clamp`) from 44 to 90 px         |
-| Colours    | `ink`, `ink-muted`, `ink-faint`, `paper`, `chip`, `edge` | text and surfaces                                  |
-|            | `sun`, `sun-hover`, `sun-edge`                           | the main action                                    |
-|            | `label`, `danger`                                        | messages and errors                                |
-|            | `sky-deep`, `sky-mid`, `sky-soft`, `sky-light`           | the sky background                                 |
-| Radii      | `tile` (10 px), `card` (14 px)                           | buttons, cards                                     |
-| Shadows    | `edge`, `sun` and their `-raised` / `-pressed` steps     | the solid "thick paper" edge of buttons            |
-|            | `card`                                                   | floating messages                                  |
-| Easing     | `snappy`                                                 | UI feedback                                        |
+| Group      | Tokens                                                   | Use                                                            |
+| ---------- | -------------------------------------------------------- | -------------------------------------------------------------- |
+| Fonts      | `display`, `label`, `body`, `code`                       | Titan One, Roboto Condensed, Rubik, JetBrains Mono             |
+| Text sizes | `hero`, `logo`, `button`                                 | `hero` is fluid (`clamp`) from 44 to 90 px                     |
+| Colours    | `ink`, `ink-muted`, `ink-faint`, `paper`, `chip`, `edge` | text and surfaces                                              |
+|            | `sun`, `sun-hover`, `sun-edge`                           | the main action                                                |
+|            | `label`, `danger`, `danger-soft`                         | messages and errors, `danger-soft` is for text on `panel`      |
+|            | `sky-deep`, `sky-mid`, `sky-soft`, `sky-light`           | the sky background                                             |
+|            | `panel`, `panel-side`                                    | the dark panels and the code window over the city              |
+|            | `plate`, `shade`                                         | tooltips and district labels, darkening of the city under text |
+|            | `code-*`                                                 | syntax colours of the code window                              |
+| Radii      | `tile` (10 px), `card` (14 px), `frame` (16 px)          | buttons, cards, the city and the code window                   |
+| Shadows    | `edge`, `sun` and their `-raised` / `-pressed` steps     | the solid "thick paper" edge of buttons                        |
+|            | `card`                                                   | floating messages                                              |
+| Easing     | `snappy`                                                 | UI feedback                                                    |
 
 Custom utilities, also in `src/index.css`:
 
@@ -31,6 +33,13 @@ Custom utilities, also in `src/index.css`:
 - `scene-unit`: sets `--u`, one design pixel of the 1440x900 frame, so
   decorations scale with the screen like the Figma frame does.
 - `stagger-<n>`: delays an entrance animation by `n` steps of 80 ms.
+- `arrive-in-turn`: slides siblings in one after another (the tool rail).
+- `skeleton-sweep`: one light band over a whole placeholder while it loads.
+- `inner-corner-top`, `inner-corner-bottom`: the rounded joints between the
+  city and the code window.
+- `settle-dock`: animates `--dock-width` and `--city-width`, the two widths
+  the city page is laid out from, when the code window is reset.
+- `bg-windows`: the window pattern of the skyline on the loading screen.
 
 ## Components
 
@@ -60,6 +69,8 @@ Every interactive element has all of these:
 
 - Entrances use `animate-rise` (fade and move up) or `animate-appear`
   (fade), 700 to 900 ms on `ease-snappy`, staggered with `stagger-<n>`.
+- `animate-settle` (a slight zoom out) brings the city in once it is drawn,
+  `animate-arrive` slides the tool rail in.
 - `animate-pop` (fade and scale in) marks a value that just changed, like
   the host chip after a link is shortened.
 - Hover and press feedback is 150 to 200 ms.

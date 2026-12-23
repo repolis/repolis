@@ -16,6 +16,7 @@ import {
 } from "./colors";
 
 const RECENCY_HORIZON_DAYS = 540;
+export const AGE_FADES_IN_MODE = "typology";
 
 export interface Scales {
   complexity: number;
@@ -64,7 +65,7 @@ function rampMode(
 
 export const COLOR_MODES: ColorMode[] = [
   {
-    id: "typology",
+    id: AGE_FADES_IN_MODE,
     label: "Purpose",
     help: "Colour = district purpose.",
     swatches: (s) => {

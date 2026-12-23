@@ -55,7 +55,13 @@ const cssTable = (t: Record<string, Rgb>) =>
 export const TYPOLOGY_COLORS = cssTable(TYPOLOGY_RGB);
 export const LANGUAGE_COLORS = cssTable(LANGUAGE_RGB);
 export const SMELL_COLORS = cssTable(SMELL_RGB);
-export const RAMP_CSS = `linear-gradient(to right, ${RAMP_STOPS.map(css).join(", ")})`;
+
+export const ARC_COLORS = {
+  calls: ["#73c7f2", "#1f4dcc"],
+  types: ["#99f2b3", "#1a9e61"],
+  cycle: ["#ff8c94", "#d91424"],
+  highlighted: ["#ffe673", "#f25214"],
+};
 
 export const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
 

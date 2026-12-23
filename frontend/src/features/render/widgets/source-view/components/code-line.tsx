@@ -2,21 +2,21 @@ import { memo } from "react";
 
 import type { CodeSegment } from "../../../types";
 
-export const LINE_HEIGHT_PX = 18;
+export const LINE_HEIGHT_PX = 19;
 
 const KIND_COLORS: Record<string, string> = {
-  keyword: "text-sky-300",
-  type: "text-teal-300",
-  function: "text-amber-200",
-  string: "text-lime-300",
-  number: "text-orange-300",
-  comment: "text-gray-500",
-  constant: "text-rose-300",
+  keyword: "text-code-keyword",
+  type: "text-code-type",
+  function: "text-code-function",
+  string: "text-code-string",
+  number: "text-code-number",
+  comment: "text-code-comment",
+  constant: "text-code-constant",
 };
 
 function lineBackground(marked: boolean, owned: boolean): string {
-  if (marked) return "bg-sky-400/20";
-  if (owned) return "bg-white/[0.06]";
+  if (marked) return "bg-sun/20";
+  if (owned) return "bg-white/[0.045]";
   return "";
 }
 

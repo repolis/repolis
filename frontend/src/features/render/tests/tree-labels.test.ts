@@ -29,5 +29,6 @@ describe("plural", () => {
   it("adds an s except for one", () => {
     expect(plural(1, "file")).toBe("1 file");
     expect(plural(3, "file")).toBe("3 files");
+    expect(plural(2134, "file")).toBe("2,134 files");
   });
 });

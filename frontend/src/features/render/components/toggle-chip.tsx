@@ -8,10 +8,10 @@ export function ToggleChip({ on, label, onClick }: Props) {
   return (
     <button
       onClick={onClick}
-      className={`rounded border px-1.5 py-0.5 ${
+      className={`cursor-pointer rounded-md border px-1.5 py-0.5 ${
         on
-          ? "border-gray-400 bg-gray-700 text-white"
-          : "border-gray-700 text-gray-300 hover:border-gray-500"
+          ? "border-paper bg-paper text-panel"
+          : "border-paper/25 hover:border-paper/60 text-white/85"
       }`}
     >
       {label}

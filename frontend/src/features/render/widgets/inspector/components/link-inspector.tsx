@@ -14,12 +14,12 @@ export function LinkInspector({ info, onPick }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="min-w-0 border-b border-gray-700 pr-5 pb-2">
-        <div className="flex items-center gap-2 text-[11px] text-gray-400">
+      <div className="border-paper/20 min-w-0 border-b pr-5 pb-2">
+        <div className="flex items-center gap-2 text-[11px] text-white/70">
           <span>Link</span>
           {inCycle && (
             <span
-              className="rounded border border-red-700 px-1 text-red-400"
+              className="border-danger text-danger-soft rounded border px-1"
               title="These two buildings are part of a dependency cycle that crosses module boundaries"
             >
               cycle
@@ -29,14 +29,14 @@ export function LinkInspector({ info, onPick }: Props) {
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-bold text-white">
           <BuildingButton building={info.a} onPick={onPick} />
           <span
-            className="font-normal text-gray-400"
+            className="font-normal text-white/70"
             title={both ? "Each uses the other" : undefined}
           >
             {arrowOf(info)}
           </span>
           <BuildingButton building={info.b} onPick={onPick} />
         </div>
-        <div className="mt-1 text-gray-400">{linkSummary(info)}</div>
+        <div className="mt-1 text-white/70">{linkSummary(info)}</div>
       </div>
 
       {info.aToB && (

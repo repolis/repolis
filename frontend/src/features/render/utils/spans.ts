@@ -1,10 +1,11 @@
 import type { BuildingInfo, SourceTarget, Span } from "../types";
 
-export function functionNames(spans: Span[]): string[] {
+export function functionsOf(spans: Span[]): Span[] {
   return spans
     .filter((s) => s.kind === "function")
-    .map((s) => s.name)
-    .sort();
+    .sort(
+      (a, b) => b.complexity - a.complexity || a.name.localeCompare(b.name),
+    );
 }
 
 export function sourceTarget(b: BuildingInfo): SourceTarget {
@@ -14,6 +15,16 @@ export function sourceTarget(b: BuildingInfo): SourceTarget {
     file: b.source_file,
     line: Math.min(...inOwnFile.map((s) => s.start_line)),
   };
+}
+
+export function holdsCodeOf(
+  source: SourceTarget | null,
+  b: BuildingInfo,
+): boolean {
+  if (!source) return false;
+  return (
+    source.file === b.source_file || b.spans.some((s) => s.file === source.file)
+  );
 }
 
 export interface FilePart {

@@ -1,29 +1,43 @@
 import { useEffect, useState } from "react";
 
+import { useEngineEvents } from "../hooks/use-engine-events";
 import type { HoverInfo } from "../types";
+import type { EngineTarget } from "../utils/city";
 
-// Tracks the cursor itself so mouse moves re-render only this.
-interface Props {
-  hover: HoverInfo | null;
+const CURSOR_GAP_PX = 14;
+
+interface Point {
+  x: number;
+  y: number;
 }
 
-export function Tooltip({ hover }: Props) {
-  const [pos, setPos] = useState({ x: 0, y: 0 });
+interface Props {
+  linksOnly: boolean;
+  describe: (target: EngineTarget) => HoverInfo | null;
+}
+
+export function Tooltip({ linksOnly, describe }: Props) {
+  const [hover, setHover] = useState<HoverInfo | null>(null);
+  const [pos, setPos] = useState<Point | null>(null);
+
+  useEngineEvents({ hover: (target) => setHover(describe(target)) });
 
   useEffect(() => {
-    const onMove = (e: MouseEvent) => setPos({ x: e.clientX, y: e.clientY });
-    window.addEventListener("mousemove", onMove);
-    return () => window.removeEventListener("mousemove", onMove);
+    const onMove = (e: PointerEvent) => setPos({ x: e.clientX, y: e.clientY });
+    window.addEventListener("pointermove", onMove);
+    return () => window.removeEventListener("pointermove", onMove);
   }, []);
 
-  if (!hover) return null;
+  if (!hover || !pos || (linksOnly && hover.kind !== "link")) return null;
   return (
     <div
-      className="pointer-events-none absolute z-40 rounded border border-gray-700 bg-gray-900/95 px-2 py-1 text-xs text-gray-200"
-      style={{ left: pos.x + 14, top: pos.y + 14 }}
+      className="bg-plate pointer-events-none fixed top-0 left-0 z-40 rounded-md px-2.5 py-1.5 text-xs text-white"
+      style={{
+        translate: `${pos.x + CURSOR_GAP_PX}px ${pos.y + CURSOR_GAP_PX}px`,
+      }}
     >
-      <div className="font-semibold text-white">{hover.name}</div>
-      <div className="text-[10px] text-gray-400">{hover.detail}</div>
+      <div className="font-label tracking-label uppercase">{hover.name}</div>
+      <div className="text-[11px] opacity-75">{hover.detail}</div>
     </div>
   );
 }

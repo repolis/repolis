@@ -54,13 +54,28 @@
   --color-sun-edge: #d9a21e;
   --color-label: #2a333c;
   --color-danger: #e2574c;
+  --color-danger-soft: #ffb3ad;
   --color-sky-deep: #2994e2;
   --color-sky-mid: #45a2e7;
   --color-sky-soft: #61b0eb;
   --color-sky-light: #9acdf4;
+  --color-panel: #1e1e1e;
+  --color-panel-side: #252526;
+  --color-plate: rgb(30 30 30 / 0.94);
+  --color-shade: rgb(12 12 12);
+  --color-code-selection: #264f78;
+  --color-code-text: #d4d4d4;
+  --color-code-keyword: #569cd6;
+  --color-code-type: #4ec9b0;
+  --color-code-function: #dcdcaa;
+  --color-code-string: #ce9178;
+  --color-code-number: #b5cea8;
+  --color-code-comment: #6a9955;
+  --color-code-constant: #4fc1ff;
 
   --radius-tile: 0.625rem;
   --radius-card: 0.875rem;
+  --radius-frame: 1rem;
 
   --shadow-edge: 0 3px 0 var(--color-edge);
   --shadow-edge-raised: 0 5px 0 var(--color-edge);
@@ -77,6 +92,9 @@
   --animate-rise: rise 700ms var(--ease-snappy) backwards;
   --animate-appear: appear 900ms var(--ease-snappy) backwards;
   --animate-pop: pop 360ms var(--ease-snappy) backwards;
+  --animate-sweep: sweep 1.4s linear infinite;
+  --animate-settle: settle 800ms var(--ease-snappy);
+  --animate-arrive: arrive 500ms var(--ease-snappy) backwards;
 
   @keyframes rise {
     from {
@@ -97,6 +115,93 @@
       transform: scale(0.9);
     }
   }
+
+  @keyframes settle {
+    from {
+      scale: 1.08;
+    }
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: var(--arrive-from, -1.5rem 0);
+    }
+  }
+
+  @keyframes sweep {
+    from {
+      translate: -100%;
+    }
+    to {
+      translate: 100%;
+    }
+  }
+}
+
+/* Registered, because a plain custom property cannot be animated. */
+@property --dock-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --city-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@layer base {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+}
+
+@utility inner-corner-top {
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent var(--radius-frame),
+    var(--color-paper) calc(var(--radius-frame) + 0.5px)
+  );
+}
+
+@utility inner-corner-bottom {
+  background: radial-gradient(
+    circle at 0 0,
+    transparent var(--radius-frame),
+    var(--color-paper) calc(var(--radius-frame) + 0.5px)
+  );
+}
+
+@utility skeleton-sweep {
+  overflow: clip;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    translate: -100%;
+    background: linear-gradient(
+      100deg,
+      transparent 15%,
+      color-mix(in srgb, var(--sweep, var(--color-panel)) 80%, transparent) 50%,
+      transparent 85%
+    );
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: var(--animate-sweep);
+    }
+  }
+}
+
+@utility settle-dock {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      --dock-width 260ms var(--ease-snappy),
+      --city-width 260ms var(--ease-snappy);
+  }
 }
 
 @utility bg-sky {
@@ -108,6 +213,15 @@
     var(--color-sky-soft) 34%,
     var(--color-sky-light) 68%
   );
+}
+
+@utility bg-windows {
+  background: conic-gradient(
+      from 270deg at 50% 55%,
+      var(--color-sky-mid) 90deg,
+      transparent 0
+    )
+    0 0 / 1.125rem 1.375rem round;
 }
 
 @utility bg-hero-fade {
@@ -124,6 +238,11 @@
   @media (width < 48rem) {
     --u: calc(100vw / 860);
   }
+}
+
+@utility arrive-in-turn {
+  animation: var(--animate-arrive);
+  animation-delay: calc(120ms + sibling-index() * 40ms);
 }
 
 @utility stagger-* {

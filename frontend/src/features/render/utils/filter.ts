@@ -13,6 +13,14 @@ export const EMPTY_FILTER: FilterState = {
   only_cycles: false,
 };
 
+const NAMED_ELSEWHERE: (keyof FilterState)[] = ["text", "only_cycles"];
+
+export function activeFilters(f: FilterState): number {
+  return (Object.keys(EMPTY_FILTER) as (keyof FilterState)[]).filter(
+    (k) => !NAMED_ELSEWHERE.includes(k) && f[k] !== EMPTY_FILTER[k],
+  ).length;
+}
+
 export function matches(f: FilterState, b: BuildingInfo): boolean {
   return (
     (!f.text || b.name.toLowerCase().includes(f.text.toLowerCase())) &&
@@ -35,4 +43,23 @@ export function isVisible(
   timeline: number | null,
 ): boolean {
   return (timeline === null || b.born_day <= timeline) && matches(filter, b);
+}
+
+export function visibleBuildings(
+  buildings: BuildingInfo[],
+  filter: FilterState,
+  timeline: number | null,
+): BuildingInfo[] {
+  return buildings.filter((b) => isVisible(b, filter, timeline));
+}
+
+// Fly to what can be seen; a folder hidden entirely by the filter still
+// gets framed rather than ignored.
+export function framedIds(
+  buildings: BuildingInfo[],
+  filter: FilterState,
+  timeline: number | null,
+): string[] {
+  const shown = visibleBuildings(buildings, filter, timeline);
+  return (shown.length > 0 ? shown : buildings).map((b) => b.id);
 }
