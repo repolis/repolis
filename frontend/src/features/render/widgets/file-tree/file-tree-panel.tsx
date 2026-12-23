@@ -8,6 +8,7 @@ import {
   type FocusEvent,
 } from "react";
 
+import { Drawer } from "../../components/drawer";
 import type { BuildingInfo, SelectPayload } from "../../types";
 import {
   fileCount,
@@ -269,14 +270,14 @@ export const FileTreePanel = memo(function FileTreePanel({
   }
 
   return (
-    <div className="mt-1 flex min-h-0 flex-col rounded border border-gray-700 bg-gray-900/95">
-      <div className="flex items-center gap-2 border-b border-gray-800 px-2 py-1.5">
-        <span className="font-semibold text-gray-200">Files</span>
-        <span className="text-gray-500">{plural(files, "file")}</span>
+    <Drawer title="Files">
+      <div className="border-paper/15 flex items-center gap-3 border-b pb-2">
+        <span className="text-white/60">{plural(files, "file")}</span>
         {hiding && (
-          <label className="flex items-center gap-1 text-gray-400">
+          <label className="flex items-center gap-1 text-white/75">
             <input
               type="checkbox"
+              className="accent-sun"
               checked={matchingOnly}
               onChange={(e) => setMatchingOnly(e.target.checked)}
             />
@@ -285,20 +286,20 @@ export const FileTreePanel = memo(function FileTreePanel({
         )}
         <button
           onClick={() => setOpen(new Set())}
-          className="ml-auto text-gray-500 hover:text-gray-200"
+          className="ml-auto cursor-pointer text-white/60 hover:text-white"
         >
           collapse
         </button>
       </div>
 
       {scope && scopeSummary && (
-        <div className="flex items-start gap-2 border-b border-gray-800 px-2 py-1 text-sky-300">
-          <span className="min-w-0 flex-1 font-mono break-all">
+        <div className="border-paper/15 text-sky-light flex items-start gap-2 border-b py-2">
+          <span className="font-code min-w-0 flex-1 break-all">
             {scopeText(scope, scopeSummary)}
           </span>
           <button
             onClick={() => onScope(null)}
-            className="text-gray-500 hover:text-gray-200"
+            className="cursor-pointer text-white/60 hover:text-white"
             aria-label="Stop focusing"
             title="Stop focusing"
           >
@@ -309,7 +310,7 @@ export const FileTreePanel = memo(function FileTreePanel({
 
       <div
         ref={list}
-        className="relative min-h-0 overflow-y-auto py-1"
+        className="relative min-h-0 overflow-y-auto pt-2"
         onMouseLeave={() => onPreview(null)}
         onBlur={leaveList}
       >
@@ -324,6 +325,6 @@ export const FileTreePanel = memo(function FileTreePanel({
           />
         ))}
       </div>
-    </div>
+    </Drawer>
   );
 });
